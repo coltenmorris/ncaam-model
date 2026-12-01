@@ -1235,13 +1235,13 @@
 "l": 3
 },
 "Southern Indiana": {
-"n": 8,
-"d_off": 0.8417828953762234,
-"d_def": -0.3248415938135778,
-"tempo_sum": 507.225,
-"tempo_n": 7,
+"n": 9,
+"d_off": 0.5595884687901908,
+"d_def": 1.0026062195774785,
+"tempo_sum": 578.25,
+"tempo_n": 8,
 "w": 1,
-"l": 7
+"l": 8
 },
 "Southeast Missouri State": {
 "n": 7,
@@ -1703,12 +1703,12 @@
 "l": 1
 },
 "West Georgia": {
-"n": 6,
-"d_off": -3.1397387241271537,
-"d_def": 2.5821405755508877,
-"tempo_sum": 388.35,
-"tempo_n": 5,
-"w": 0,
+"n": 7,
+"d_off": -1.6352978689506232,
+"d_def": 2.2623202254200505,
+"tempo_sum": 459.375,
+"tempo_n": 6,
+"w": 1,
 "l": 6
 },
 "Creighton": {
@@ -14742,6 +14742,20 @@
 "poss": 60.675,
 "err_home": 1.22,
 "err_away": 2.42
+},
+"401917906": {
+"date": "2026-12-01",
+"home": "West Georgia",
+"away": "Southern Indiana",
+"poss": 71.025,
+"err_home": 22.57,
+"err_away": -4.8
+},
+"401928361": {
+"skip": "not two D1 teams"
+},
+"401921159": {
+"skip": "not two D1 teams"
 }
 },
 "dates_done": [
