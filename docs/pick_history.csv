@@ -3159,84 +3159,85 @@ date,start,game_id,pick_type,t1,t2,pick_team,pick_side,pick_line,line_source,con
 2026-12-05,2026-12-05T22:00:00-05:00,401909765,Edge,Colorado State,Colorado,Colorado,T2,-4.0,Consensus (9 books),Low,,0.18,0.5023,,0.648,W,60.0,75.0,2026-12-05 17:50,2026-12-06 02:53,Low
 2026-12-05,2026-12-05T23:30:00-05:00,401926138,Model,Gonzaga,UCLA,UCLA,T2,-1.5,Consensus (9 books),,0.936,,,,0.5443,W,81.0,89.0,2026-12-05 17:50,2026-12-06 02:53,
 2026-12-05,2026-12-05T23:30:00-05:00,401926138,Edge,Gonzaga,UCLA,Gonzaga,T1,1.5,Consensus (9 books),Medium,,0.27,0.5034,,0.4557,L,81.0,89.0,2026-12-05 17:50,2026-12-06 02:53,Medium
-2026-12-06,2026-12-06T12:00:00-05:00,401906776,Model,Vermont,Florida,Florida,T2,-31.5,Consensus (7 books),,0.669,,,,0.9932,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T12:00:00-05:00,401906776,Edge,Vermont,Florida,Vermont,T1,31.5,Consensus (7 books),High,,4.37,0.5395,,0.0068,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T12:00:00-05:00,401921881,Model,Maryland,Ohio State,Ohio State,T2,-7.5,Consensus (8 books),,0.969,,,,0.7492,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T12:00:00-05:00,401921881,Edge,Maryland,Ohio State,Maryland,T1,7.5,Consensus (8 books),Medium,,0.11,0.5014,,0.2508,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T12:00:00-05:00,401921881,Market,Maryland,Ohio State,Ohio State,T2,,Consensus (8 books),,,0.2378,,0.5114,0.7492,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T12:00:00-05:00,401921822,Model,UT Martin,South Carolina,South Carolina,T2,-13.5,Draft Kings (no DraftKings line),,0.769,,,,0.8646,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T12:00:00-05:00,401921822,Edge,UT Martin,South Carolina,UT Martin,T1,13.5,Draft Kings (no DraftKings line),Medium,,1.39,0.5168,,0.1354,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401924766,Model,Fairfield,Merrimack,Merrimack,T2,-7.5,Consensus (9 books),,0.603,,,,0.6399,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401924766,Edge,Fairfield,Merrimack,Fairfield,T1,7.5,Consensus (9 books),High,,3.56,0.5405,,0.3601,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401924766,Market,Fairfield,Merrimack,Fairfield,T1,,Consensus (9 books),,,0.0751,,0.285,0.3601,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401923396,Model,Southern Indiana,Indiana State,Indiana State,T2,-10.5,Consensus (9 books),,0.789,,,,0.8602,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401923396,Edge,Southern Indiana,Indiana State,Indiana State,T2,-10.5,Consensus (9 books),Low,,1.39,0.5173,,0.8602,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401921194,Model,Marist,Iona,Iona,T2,-5.0,Consensus (9 books),,0.732,,,,0.6713,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401921194,Edge,Marist,Iona,Marist,T1,5.0,Consensus (9 books),Medium,,0.12,0.5015,,0.3287,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401920749,Model,Princeton,Northeastern,Princeton,T1,-1.0,Consensus (9 books),,1.638,,,,0.5822,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401920749,Edge,Princeton,Northeastern,Princeton,T1,-1.0,Consensus (9 books),Low,,1.28,0.516,,0.5822,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401920749,Market,Princeton,Northeastern,Princeton,T1,,Consensus (9 books),,,0.0723,,0.5099,0.5822,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401920282,Model,Mount St. Mary's,Canisius,Mount St. Mary's,T1,-4.5,Draft Kings (no DraftKings line),,0.502,,,,0.503,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401920282,Edge,Mount St. Mary's,Canisius,Canisius,T2,4.5,Draft Kings (no DraftKings line),High,,4.42,0.5476,,0.497,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401920282,Market,Mount St. Mary's,Canisius,Canisius,T2,,Draft Kings (no DraftKings line),,,0.142,,0.355,0.497,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401918078,Model,Le Moyne,Clemson,Clemson,T2,-26.5,Consensus (7 books),,0.464,,,,0.9634,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401918078,Edge,Le Moyne,Clemson,Le Moyne,T1,26.5,Consensus (7 books),Check,,6.79,0.5536,,0.0366,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401912217,Model,American University,UCF,UCF,T2,-15.0,Consensus (7 books),,0.554,,,,0.8298,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401912217,Edge,American University,UCF,American University,T1,15.0,Consensus (7 books),High,,4.51,0.5463,,0.1702,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401912217,Market,American University,UCF,American University,T1,,Consensus (7 books),,,0.0852,,0.085,0.1702,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401909732,Model,Wake Forest,Massachusetts,Wake Forest,T1,-10.5,Consensus (9 books),,0.597,,,,0.7866,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401909732,Edge,Wake Forest,Massachusetts,Massachusetts,T2,10.5,Consensus (9 books),Medium,,1.76,0.5216,,0.2134,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T13:00:00-05:00,401909732,Market,Wake Forest,Massachusetts,Massachusetts,T2,,Consensus (9 books),,,0.0599,,0.1535,0.2134,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401925823,Model,North Alabama,Charlotte,Charlotte,T2,-16.0,Consensus (9 books),,0.81,,,,0.9242,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401925823,Edge,North Alabama,Charlotte,North Alabama,T1,16.0,Consensus (9 books),Medium,,0.23,0.5027,,0.0758,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401925776,Model,Davidson,Charleston,Davidson,T1,-1.5,Consensus (9 books),,1.765,,,,0.4997,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401925776,Edge,Davidson,Charleston,Charleston,T2,1.5,Consensus (9 books),Medium,,1.51,0.5187,,0.5003,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924878,Model,Sacred Heart,Saint Peter's,Saint Peter's,T2,-0.0,Consensus (9 books),,,,,,0.4732,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924878,Edge,Sacred Heart,Saint Peter's,Sacred Heart,T1,0.0,Consensus (9 books),Low,,0.74,0.5094,,0.5268,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924860,Model,Siena,Quinnipiac,Siena,T1,-4.5,Consensus (9 books),,0.031,,,,0.4881,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924860,Edge,Siena,Quinnipiac,Quinnipiac,T2,4.5,Consensus (9 books),High,,4.83,0.5506,,0.5119,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924860,Market,Siena,Quinnipiac,Quinnipiac,T2,,Consensus (9 books),,,0.1634,,0.3485,0.5119,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924846,Model,Rider,Niagara,Niagara,T2,-5.5,Consensus (9 books),,1.125,,,,0.6922,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401924846,Edge,Rider,Niagara,Niagara,T2,-5.5,Consensus (9 books),Low,,0.02,0.5003,,0.6922,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401919009,Model,Louisiana,Tulane,Tulane,T2,-4.5,Consensus (9 books),,0.946,,,,0.6959,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401919009,Edge,Louisiana,Tulane,Tulane,T2,-4.5,Consensus (9 books),Low,,1.14,0.5143,,0.6959,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401911340,Model,Navy,Air Force,Air Force,T2,-8.5,Consensus (7 books),,0.484,,,,0.5816,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401911340,Edge,Navy,Air Force,Navy,T1,8.5,Consensus (7 books),Check,,6.23,0.559,,0.4184,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401911340,Market,Navy,Air Force,Navy,T1,,Consensus (7 books),,,0.1734,,0.245,0.4184,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401911257,Model,Southeast Missouri State,Saint Louis,Saint Louis,T2,-22.5,Draft Kings (no DraftKings line),,0.874,,,,0.9763,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T14:00:00-05:00,401911257,Edge,Southeast Missouri State,Saint Louis,Southeast Missouri State,T1,22.5,Draft Kings (no DraftKings line),Medium,,0.69,0.5078,,0.0237,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:00:00-05:00,401929382,Model,Little Rock,Arkansas State,Arkansas State,T2,-10.5,Draft Kings (no DraftKings line),,0.936,,,,0.7596,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:00:00-05:00,401929382,Edge,Little Rock,Arkansas State,Little Rock,T1,10.5,Draft Kings (no DraftKings line),High,,2.74,0.5324,,0.2404,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:00:00-05:00,401929382,Market,Little Rock,Arkansas State,Little Rock,T1,,Draft Kings (no DraftKings line),,,0.077,,0.1634,0.2404,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:00:00-05:00,401902284,Model,Butler,North Carolina,North Carolina,T2,-6.5,Consensus (9 books),,0.85,,,,0.7673,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:00:00-05:00,401902284,Edge,Butler,North Carolina,North Carolina,T2,-6.5,Consensus (9 books),Low,,1.53,0.519,,0.7673,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:00:00-05:00,401902284,Market,Butler,North Carolina,North Carolina,T2,,Consensus (9 books),,,0.2504,,0.5169,0.7673,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:30:00-05:00,401911315,Model,Brown,Central Connecticut,Brown,T1,-4.5,Draft Kings (no DraftKings line),,0.472,,,,0.6071,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T15:30:00-05:00,401911315,Edge,Brown,Central Connecticut,Central Connecticut,T2,4.5,Draft Kings (no DraftKings line),Medium,,1.51,0.5188,,0.3929,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T12:00:00-05:00,401906776,Model,Vermont,Florida,Florida,T2,-31.5,Consensus (7 books),,0.669,,,,0.9932,W,47.0,87.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T12:00:00-05:00,401906776,Edge,Vermont,Florida,Vermont,T1,31.5,Consensus (7 books),High,,4.37,0.5396,,0.0068,L,47.0,87.0,2026-12-06 10:52,2026-12-06 17:51,High
+2026-12-06,2026-12-06T12:00:00-05:00,401921881,Model,Maryland,Ohio State,Ohio State,T2,-7.5,Consensus (8 books),,0.969,,,,0.7492,L,66.0,65.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T12:00:00-05:00,401921881,Edge,Maryland,Ohio State,Maryland,T1,7.5,Consensus (8 books),Medium,,0.11,0.5014,,0.2508,W,66.0,65.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T12:00:00-05:00,401921881,Market,Maryland,Ohio State,Ohio State,T2,,Consensus (8 books),,,0.2378,,0.5114,0.7492,L,66.0,65.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T12:00:00-05:00,401921822,Model,UT Martin,South Carolina,South Carolina,T2,-13.5,Draft Kings (no DraftKings line),,0.769,,,,0.8646,L,57.0,64.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T12:00:00-05:00,401921822,Edge,UT Martin,South Carolina,UT Martin,T1,13.5,Draft Kings (no DraftKings line),Medium,,1.39,0.5168,,0.1354,W,57.0,64.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T13:00:00-05:00,401924766,Model,Fairfield,Merrimack,Merrimack,T2,-7.5,Consensus (9 books),,0.603,,,,0.6399,L,60.0,67.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401924766,Edge,Fairfield,Merrimack,Fairfield,T1,7.5,Consensus (9 books),High,,3.56,0.5405,,0.3601,W,60.0,67.0,2026-12-06 10:52,2026-12-06 17:51,High
+2026-12-06,2026-12-06T13:00:00-05:00,401924766,Market,Fairfield,Merrimack,Fairfield,T1,,Consensus (9 books),,,0.0751,,0.285,0.3601,L,60.0,67.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401923396,Model,Southern Indiana,Indiana State,Indiana State,T2,-10.5,Consensus (9 books),,0.789,,,,0.8602,L,65.0,64.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401923396,Edge,Southern Indiana,Indiana State,Indiana State,T2,-10.5,Consensus (9 books),Low,,1.39,0.5173,,0.8602,L,65.0,64.0,2026-12-06 10:52,2026-12-06 17:51,Low
+2026-12-06,2026-12-06T13:00:00-05:00,401921194,Model,Marist,Iona,Iona,T2,-5.0,Consensus (9 books),,0.732,,,,0.6713,L,55.0,57.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401921194,Edge,Marist,Iona,Marist,T1,5.0,Consensus (9 books),Medium,,0.12,0.5015,,0.3287,W,55.0,57.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T13:00:00-05:00,401920749,Model,Princeton,Northeastern,Princeton,T1,-1.0,Consensus (9 books),,1.638,,,,0.5822,L,72.0,77.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401920749,Edge,Princeton,Northeastern,Princeton,T1,-1.0,Consensus (9 books),Low,,1.28,0.516,,0.5822,L,72.0,77.0,2026-12-06 10:52,2026-12-06 17:51,Low
+2026-12-06,2026-12-06T13:00:00-05:00,401920749,Market,Princeton,Northeastern,Princeton,T1,,Consensus (9 books),,,0.0723,,0.5099,0.5822,L,72.0,77.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401920282,Model,Mount St. Mary's,Canisius,Mount St. Mary's,T1,-4.5,Draft Kings (no DraftKings line),,0.502,,,,0.503,L,68.0,65.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401920282,Edge,Mount St. Mary's,Canisius,Canisius,T2,4.5,Draft Kings (no DraftKings line),High,,4.42,0.5476,,0.497,W,68.0,65.0,2026-12-06 10:52,2026-12-06 17:51,High
+2026-12-06,2026-12-06T13:00:00-05:00,401920282,Market,Mount St. Mary's,Canisius,Canisius,T2,,Draft Kings (no DraftKings line),,,0.142,,0.355,0.497,L,68.0,65.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401918078,Model,Le Moyne,Clemson,Clemson,T2,-26.5,Consensus (7 books),,0.464,,,,0.9634,L,40.0,64.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401918078,Edge,Le Moyne,Clemson,Le Moyne,T1,26.5,Consensus (7 books),Check,,6.79,0.5536,,0.0366,W,40.0,64.0,2026-12-06 10:52,2026-12-06 17:51,Check
+2026-12-06,2026-12-06T13:00:00-05:00,401912217,Model,American University,UCF,UCF,T2,-15.0,Consensus (7 books),,0.554,,,,0.8298,W,58.0,86.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401912217,Edge,American University,UCF,American University,T1,15.0,Consensus (7 books),High,,4.51,0.5462,,0.1702,L,58.0,86.0,2026-12-06 10:52,2026-12-06 17:51,High
+2026-12-06,2026-12-06T13:00:00-05:00,401912217,Market,American University,UCF,American University,T1,,Consensus (7 books),,,0.0852,,0.085,0.1702,L,58.0,86.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401909732,Model,Wake Forest,Massachusetts,Wake Forest,T1,-10.5,Consensus (9 books),,0.597,,,,0.7866,W,88.0,59.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T13:00:00-05:00,401909732,Edge,Wake Forest,Massachusetts,Massachusetts,T2,10.5,Consensus (9 books),Medium,,1.76,0.5216,,0.2134,L,88.0,59.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T13:00:00-05:00,401909732,Market,Wake Forest,Massachusetts,Massachusetts,T2,,Consensus (9 books),,,0.0599,,0.1535,0.2134,L,88.0,59.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401925823,Model,North Alabama,Charlotte,Charlotte,T2,-16.0,Consensus (9 books),,0.81,,,,0.9242,L,78.0,89.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401925823,Edge,North Alabama,Charlotte,North Alabama,T1,16.0,Consensus (9 books),Medium,,0.23,0.5028,,0.0758,W,78.0,89.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T14:00:00-05:00,401925776,Model,Davidson,Charleston,Davidson,T1,-1.5,Consensus (9 books),,1.765,,,,0.4997,W,98.0,79.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401925776,Edge,Davidson,Charleston,Charleston,T2,1.5,Consensus (9 books),Medium,,1.51,0.5188,,0.5003,L,98.0,79.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T14:00:00-05:00,401924878,Model,Sacred Heart,Saint Peter's,Saint Peter's,T2,-0.0,Consensus (9 books),,,,,,0.4732,W,64.0,79.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401924878,Edge,Sacred Heart,Saint Peter's,Sacred Heart,T1,0.0,Consensus (9 books),Low,,0.74,0.5093,,0.5268,L,64.0,79.0,2026-12-06 10:52,2026-12-06 17:51,Low
+2026-12-06,2026-12-06T14:00:00-05:00,401924860,Model,Siena,Quinnipiac,Siena,T1,-4.5,Consensus (9 books),,0.031,,,,0.4881,W,99.0,78.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401924860,Edge,Siena,Quinnipiac,Quinnipiac,T2,4.5,Consensus (9 books),High,,4.83,0.5506,,0.5119,L,99.0,78.0,2026-12-06 10:52,2026-12-06 17:51,High
+2026-12-06,2026-12-06T14:00:00-05:00,401924860,Market,Siena,Quinnipiac,Quinnipiac,T2,,Consensus (9 books),,,0.1634,,0.3485,0.5119,L,99.0,78.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401924846,Model,Rider,Niagara,Niagara,T2,-5.5,Consensus (9 books),,1.125,,,,0.6922,L,75.0,80.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401924846,Edge,Rider,Niagara,Niagara,T2,-5.5,Consensus (9 books),Low,,0.02,0.5003,,0.6922,L,75.0,80.0,2026-12-06 10:52,2026-12-06 17:51,Low
+2026-12-06,2026-12-06T14:00:00-05:00,401919009,Model,Louisiana,Tulane,Tulane,T2,-4.5,Consensus (9 books),,0.946,,,,0.6959,L,78.0,73.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401919009,Edge,Louisiana,Tulane,Tulane,T2,-4.5,Consensus (9 books),Low,,1.14,0.5143,,0.6959,L,78.0,73.0,2026-12-06 10:52,2026-12-06 17:51,Low
+2026-12-06,2026-12-06T14:00:00-05:00,401911340,Model,Navy,Air Force,Air Force,T2,-8.5,Consensus (7 books),,0.484,,,,0.5816,W,74.0,88.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401911340,Edge,Navy,Air Force,Navy,T1,8.5,Consensus (7 books),Check,,6.23,0.559,,0.4184,L,74.0,88.0,2026-12-06 10:52,2026-12-06 17:51,Check
+2026-12-06,2026-12-06T14:00:00-05:00,401911340,Market,Navy,Air Force,Navy,T1,,Consensus (7 books),,,0.1734,,0.245,0.4184,L,74.0,88.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401911257,Model,Southeast Missouri State,Saint Louis,Saint Louis,T2,-22.5,Draft Kings (no DraftKings line),,0.874,,,,0.9763,W,73.0,98.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T14:00:00-05:00,401911257,Edge,Southeast Missouri State,Saint Louis,Southeast Missouri State,T1,22.5,Draft Kings (no DraftKings line),Medium,,0.69,0.5078,,0.0237,L,73.0,98.0,2026-12-06 10:52,2026-12-06 17:51,Medium
+2026-12-06,2026-12-06T15:00:00-05:00,401929382,Model,Little Rock,Arkansas State,Arkansas State,T2,-10.5,Draft Kings (no DraftKings line),,0.936,,,,0.7596,W,77.0,88.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T15:00:00-05:00,401929382,Edge,Little Rock,Arkansas State,Little Rock,T1,10.5,Draft Kings (no DraftKings line),High,,2.74,0.5324,,0.2404,L,77.0,88.0,2026-12-06 10:52,2026-12-06 17:51,High
+2026-12-06,2026-12-06T15:00:00-05:00,401929382,Market,Little Rock,Arkansas State,Little Rock,T1,,Draft Kings (no DraftKings line),,,0.077,,0.1634,0.2404,L,77.0,88.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T15:00:00-05:00,401902284,Model,Butler,North Carolina,North Carolina,T2,-6.5,Consensus (9 books),,0.85,,,,0.7673,L,80.0,84.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T15:00:00-05:00,401902284,Edge,Butler,North Carolina,North Carolina,T2,-6.5,Consensus (9 books),Low,,1.53,0.519,,0.7673,L,80.0,84.0,2026-12-06 10:52,2026-12-06 17:51,Low
+2026-12-06,2026-12-06T15:00:00-05:00,401902284,Market,Butler,North Carolina,North Carolina,T2,,Consensus (9 books),,,0.2504,,0.5169,0.7673,W,80.0,84.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T15:30:00-05:00,401911315,Model,Brown,Central Connecticut,Brown,T1,-4.5,Draft Kings (no DraftKings line),,0.472,,,,0.6071,L,65.0,76.0,2026-12-06 10:52,2026-12-06 17:51,
+2026-12-06,2026-12-06T15:30:00-05:00,401911315,Edge,Brown,Central Connecticut,Central Connecticut,T2,4.5,Draft Kings (no DraftKings line),Medium,,1.51,0.5188,,0.3929,W,65.0,76.0,2026-12-06 10:52,2026-12-06 17:51,Medium
 2026-12-06,2026-12-06T16:00:00-05:00,401929364,Model,North Dakota State,Washington State,Washington State,T2,-10.5,Consensus (9 books),,1.109,,,,0.7964,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401929364,Edge,North Dakota State,Washington State,North Dakota State,T1,10.5,Consensus (9 books),Medium,,1.38,0.5172,,0.2036,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401929364,Edge,North Dakota State,Washington State,North Dakota State,T1,10.5,Consensus (9 books),Medium,,1.38,0.5171,,0.2036,,,,2026-12-06 10:52,,Medium
 2026-12-06,2026-12-06T16:00:00-05:00,401926785,Model,Louisiana Tech,Jacksonville State,Louisiana Tech,T1,2.5,Consensus (9 books),,0.277,,,,0.451,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401926785,Edge,Louisiana Tech,Jacksonville State,Louisiana Tech,T1,2.5,Consensus (9 books),Medium,,1.15,0.5144,,0.451,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401926785,Edge,Louisiana Tech,Jacksonville State,Louisiana Tech,T1,2.5,Consensus (9 books),Medium,,1.15,0.5144,,0.451,,,,2026-12-06 10:52,,Medium
 2026-12-06,2026-12-06T16:00:00-05:00,401925833,Model,Mississippi Valley State,North Texas,North Texas,T2,-23.5,Draft Kings (no DraftKings line),,0.697,,,,0.9784,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401925833,Edge,Mississippi Valley State,North Texas,Mississippi Valley State,T1,23.5,Draft Kings (no DraftKings line),Medium,,1.26,0.5141,,0.0216,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401925833,Edge,Mississippi Valley State,North Texas,Mississippi Valley State,T1,23.5,Draft Kings (no DraftKings line),Medium,,1.26,0.514,,0.0216,,,,2026-12-06 10:52,,Medium
 2026-12-06,2026-12-06T16:00:00-05:00,401922050,Model,Longwood,James Madison,James Madison,T2,-9.5,Consensus (7 books),,1.142,,,,0.8219,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401922050,Edge,Longwood,James Madison,James Madison,T2,-9.5,Consensus (7 books),Low,,0.65,0.5082,,0.8219,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401922050,Edge,Longwood,James Madison,James Madison,T2,-9.5,Consensus (7 books),Low,,0.65,0.5082,,0.8219,,,,2026-12-06 10:52,,Low
 2026-12-06,2026-12-06T16:00:00-05:00,401920812,Model,Arkansas-Pine Bluff,Texas A&M,Texas A&M,T2,-50.5,Consensus (7 books),,0.743,,,,0.9997,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401920812,Edge,Arkansas-Pine Bluff,Texas A&M,Arkansas-Pine Bluff,T1,50.5,Consensus (7 books),Check,,13.04,0.5541,,0.0003,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401920812,Edge,Arkansas-Pine Bluff,Texas A&M,Arkansas-Pine Bluff,T1,50.5,Consensus (7 books),Check,,13.04,0.5541,,0.0003,,,,2026-12-06 10:52,,Check
 2026-12-06,2026-12-06T16:00:00-05:00,401920800,Model,Eastern Kentucky,Auburn,Auburn,T2,-30.5,Consensus (8 books),,0.676,,,,0.9896,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401920800,Edge,Eastern Kentucky,Auburn,Eastern Kentucky,T1,30.5,Consensus (8 books),High,,5.07,0.5441,,0.0104,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401920800,Edge,Eastern Kentucky,Auburn,Eastern Kentucky,T1,30.5,Consensus (8 books),High,,5.07,0.5441,,0.0104,,,,2026-12-06 10:52,,High
 2026-12-06,2026-12-06T16:00:00-05:00,401920311,Model,Murray State,Georgia Tech,Murray State,T1,-9.5,Consensus (9 books),,1.155,,,,0.7408,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401920311,Edge,Murray State,Georgia Tech,Georgia Tech,T2,9.5,Consensus (9 books),High,,2.4,0.5289,,0.2592,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401920311,Edge,Murray State,Georgia Tech,Georgia Tech,T2,9.5,Consensus (9 books),High,,2.4,0.5289,,0.2592,,,,2026-12-06 10:52,,High
 2026-12-06,2026-12-06T16:00:00-05:00,401920311,Market,Murray State,Georgia Tech,Murray State,T1,,Consensus (9 books),,,0.2408,,0.5,0.7408,,,,2026-12-06 10:52,,
 2026-12-06,2026-12-06T16:00:00-05:00,401917561,Model,Pacific,Stanford,Stanford,T2,-11.0,Consensus (9 books),,0.781,,,,0.8204,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T16:00:00-05:00,401917561,Edge,Pacific,Stanford,Pacific,T1,11.0,Consensus (9 books),Medium,,0.91,0.5114,,0.1796,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T16:00:00-05:00,401917561,Edge,Pacific,Stanford,Pacific,T1,11.0,Consensus (9 books),Medium,,0.91,0.5114,,0.1796,,,,2026-12-06 10:52,,Medium
 2026-12-06,2026-12-06T16:00:00-05:00,401917561,Market,Pacific,Stanford,Pacific,T1,,Consensus (9 books),,,0.1692,,0.0104,0.1796,,,,2026-12-06 10:52,,
 2026-12-06,2026-12-06T17:00:00-05:00,401909791,Model,Kansas,Missouri,Kansas,T1,-6.0,Consensus (8 books),,0.789,,,,0.6628,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T17:00:00-05:00,401909791,Edge,Kansas,Missouri,Missouri,T2,6.0,Consensus (8 books),Medium,,1.38,0.5172,,0.3372,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T17:00:00-05:00,401909791,Edge,Kansas,Missouri,Missouri,T2,6.0,Consensus (8 books),Medium,,1.38,0.5172,,0.3372,,,,2026-12-06 10:52,,Medium
 2026-12-06,2026-12-06T17:00:00-05:00,401909791,Market,Kansas,Missouri,Kansas,T1,,Consensus (8 books),,,0.1824,,0.4804,0.6628,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T19:00:00-05:00,401906855,Model,NC State,Tennessee,Tennessee,T2,-5.0,Consensus (7 books),,1.076,,,,0.6732,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T19:00:00-05:00,401906855,Edge,NC State,Tennessee,NC State,T1,5.0,Consensus (7 books),Medium,,0.06,0.5008,,0.3268,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T19:00:00-05:00,401925868,Model,Tulsa,Missouri State,Tulsa,T1,-11.5,Consensus (8 books),,0.776,,,,0.8453,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T19:00:00-05:00,401925868,Edge,Tulsa,Missouri State,Missouri State,T2,11.5,Consensus (8 books),Medium,,0.32,0.504,,0.1547,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T20:00:00-05:00,401918059,Model,Vanderbilt,California,Vanderbilt,T1,-9.5,Consensus (8 books),,0.79,,,,0.8319,,,,2026-12-06 10:52,,
-2026-12-06,2026-12-06T20:00:00-05:00,401918059,Edge,Vanderbilt,California,Vanderbilt,T1,-9.5,Consensus (8 books),Low,,1.08,0.5135,,0.8319,,,,2026-12-06 10:52,,
+2026-12-06,2026-12-06T19:00:00-05:00,401906855,Model,NC State,Tennessee,Tennessee,T2,-5.0,Consensus (8 books),,1.076,,,,0.6732,,,,2026-12-06 17:51,,
+2026-12-06,2026-12-06T19:00:00-05:00,401906855,Edge,NC State,Tennessee,NC State,T1,5.0,Consensus (8 books),Medium,,0.06,0.5008,,0.3268,,,,2026-12-06 17:51,,
+2026-12-06,2026-12-06T19:00:00-05:00,401925868,Model,Tulsa,Missouri State,Tulsa,T1,-11.0,Consensus (9 books),,0.811,,,,0.8453,,,,2026-12-06 17:51,,
+2026-12-06,2026-12-06T19:00:00-05:00,401925868,Edge,Tulsa,Missouri State,Tulsa,T1,-11.0,Consensus (9 books),Low,,0.18,0.5023,,0.8453,,,,2026-12-06 17:51,,
+2026-12-06,2026-12-06T20:00:00-05:00,401918059,Model,Vanderbilt,California,Vanderbilt,T1,-8.5,Consensus (9 books),,0.882,,,,0.8319,,,,2026-12-06 17:51,,
+2026-12-06,2026-12-06T20:00:00-05:00,401918059,Edge,Vanderbilt,California,Vanderbilt,T1,-8.5,Consensus (9 books),Low,,2.08,0.5253,,0.8319,,,,2026-12-06 17:51,,
+2026-12-06,2026-12-06T20:00:00-05:00,401918059,Market,Vanderbilt,California,Vanderbilt,T1,,Consensus (9 books),,,0.0503,,0.7815,0.8319,,,,2026-12-06 17:51,,
