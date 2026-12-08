@@ -3241,35 +3241,35 @@ date,start,game_id,pick_type,t1,t2,pick_team,pick_side,pick_line,line_source,con
 2026-12-06,2026-12-06T20:00:00-05:00,401918059,Model,Vanderbilt,California,Vanderbilt,T1,-8.5,Consensus (9 books),,0.882,,,,0.8319,W,87.0,70.0,2026-12-06 17:51,2026-12-07 15:11,
 2026-12-06,2026-12-06T20:00:00-05:00,401918059,Edge,Vanderbilt,California,Vanderbilt,T1,-8.5,Consensus (9 books),Low,,2.08,0.5254,,0.8319,W,87.0,70.0,2026-12-06 17:51,2026-12-07 15:11,Low
 2026-12-06,2026-12-06T20:00:00-05:00,401918059,Market,Vanderbilt,California,Vanderbilt,T1,,Consensus (9 books),,,0.0503,,0.7815,0.8319,W,87.0,70.0,2026-12-06 17:51,2026-12-07 15:11,
-2026-12-07,2026-12-07T19:00:00-05:00,401921882,Model,Indiana,Iowa,Iowa,T2,-1.5,Consensus (9 books),,3.017,,,,0.6717,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401921882,Edge,Indiana,Iowa,Iowa,T2,-1.5,Consensus (9 books),Low,,3.39,0.5389,,0.6717,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401921882,Market,Indiana,Iowa,Iowa,T2,,Consensus (9 books),,,0.1519,,0.5198,0.6717,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401921188,Model,Pennsylvania,Lafayette,Lafayette,T2,4.5,Consensus (7 books),,0.119,,,,0.3625,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401921188,Edge,Pennsylvania,Lafayette,Lafayette,T2,4.5,Consensus (7 books),Medium,,0.63,0.508,,0.3625,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920986,Model,East Texas A&M,Lamar,Lamar,T2,-10.5,Consensus (7 books),,0.955,,,,0.8207,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920986,Edge,East Texas A&M,Lamar,East Texas A&M,T1,10.5,Consensus (7 books),Medium,,0.4,0.5051,,0.1793,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920871,Model,NJIT,Seton Hall,Seton Hall,T2,-25.5,Consensus (7 books),,0.887,,,,0.9882,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920871,Edge,NJIT,Seton Hall,NJIT,T1,25.5,Consensus (7 books),Medium,,0.6,0.5067,,0.0118,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920821,Model,Houston Christian,SE Louisiana,Houston Christian,T1,-1.5,Consensus (7 books),,0.734,,,,0.5151,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920821,Edge,Houston Christian,SE Louisiana,SE Louisiana,T2,1.5,Consensus (7 books),Medium,,1.08,0.5136,,0.4849,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920204,Model,North Carolina Central,VCU,VCU,T2,-30.5,Consensus (7 books),,0.591,,,,0.9854,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401920204,Edge,North Carolina Central,VCU,North Carolina Central,T1,30.5,Consensus (7 books),Check,,6.51,0.5509,,0.0146,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401919832,Model,Mercyhurst,Coppin State,Coppin State,T2,2.5,Consensus (7 books),,1.708,,,,0.5653,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401919832,Edge,Mercyhurst,Coppin State,Coppin State,T2,2.5,Consensus (7 books),Medium,,4.31,0.5468,,0.5653,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401919832,Market,Mercyhurst,Coppin State,Coppin State,T2,,Consensus (7 books),,,0.1247,,0.4406,0.5653,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401911205,Model,Fairleigh Dickinson,Fordham,Fordham,T2,-17.0,Consensus (7 books),,0.662,,,,0.8788,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401911205,Edge,Fairleigh Dickinson,Fordham,Fairleigh Dickinson,T1,17.0,Consensus (7 books),High,,4.14,0.5428,,0.1212,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401911205,Market,Fairleigh Dickinson,Fordham,Fairleigh Dickinson,T1,,Consensus (7 books),,,0.0562,,0.065,0.1212,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401906796,Model,Alabama A&M,Mississippi State,Mississippi State,T2,-26.0,Consensus (6 books),,0.576,,,,0.97,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:00:00-05:00,401906796,Edge,Alabama A&M,Mississippi State,Alabama A&M,T1,26.0,Consensus (6 books),High,,5.31,0.547,,0.03,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401925052,Model,Texas A&M-Corpus Christi,LSU New Orleans,Texas A&M-Corpus Christi,T1,-3.5,Draft Kings (no DraftKings line),,1.711,,,,0.7518,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401925052,Edge,Texas A&M-Corpus Christi,LSU New Orleans,Texas A&M-Corpus Christi,T1,-3.5,Draft Kings (no DraftKings line),Low,,3.98,0.5441,,0.7518,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401925052,Market,Texas A&M-Corpus Christi,LSU New Orleans,Texas A&M-Corpus Christi,T1,,Draft Kings (no DraftKings line),,,0.1425,,0.6092,0.7518,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401924994,Model,Incarnate Word,McNeese,McNeese,T2,-17.5,Consensus (7 books),,0.712,,,,0.9095,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401924994,Edge,Incarnate Word,McNeese,Incarnate Word,T1,17.5,Consensus (7 books),High,,2.78,0.5309,,0.0905,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401917562,Model,Florida Gulf Coast,Loyola Marymount,Loyola Marymount,T2,-7.0,Consensus (7 books),,0.764,,,,0.7242,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T19:30:00-05:00,401917562,Edge,Florida Gulf Coast,Loyola Marymount,Florida Gulf Coast,T1,7.0,Consensus (7 books),Medium,,0.45,0.5057,,0.2758,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T20:00:00-05:00,401918458,Model,William & Mary,Ole Miss,Ole Miss,T2,-21.5,Consensus (8 books),,1.018,,,,0.9842,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T20:00:00-05:00,401918458,Edge,William & Mary,Ole Miss,Ole Miss,T2,-21.5,Consensus (8 books),Low,,2.13,0.5235,,0.9842,,,,2026-12-07 15:11,,
+2026-12-07,2026-12-07T19:00:00-05:00,401921882,Model,Indiana,Iowa,Iowa,T2,-1.5,Consensus (9 books),,3.017,,,,0.6717,L,91.0,71.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401921882,Edge,Indiana,Iowa,Iowa,T2,-1.5,Consensus (9 books),Low,,3.39,0.5389,,0.6717,L,91.0,71.0,2026-12-07 15:11,2026-12-07 23:17,Low
+2026-12-07,2026-12-07T19:00:00-05:00,401921882,Market,Indiana,Iowa,Iowa,T2,,Consensus (9 books),,,0.1519,,0.5198,0.6717,L,91.0,71.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401921188,Model,Pennsylvania,Lafayette,Lafayette,T2,4.5,Consensus (7 books),,0.119,,,,0.3625,L,82.0,75.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401921188,Edge,Pennsylvania,Lafayette,Lafayette,T2,4.5,Consensus (7 books),Medium,,0.63,0.508,,0.3625,L,82.0,75.0,2026-12-07 15:11,2026-12-07 23:17,Medium
+2026-12-07,2026-12-07T19:00:00-05:00,401920986,Model,East Texas A&M,Lamar,Lamar,T2,-10.5,Consensus (7 books),,0.955,,,,0.8207,W,74.0,90.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401920986,Edge,East Texas A&M,Lamar,East Texas A&M,T1,10.5,Consensus (7 books),Medium,,0.4,0.505,,0.1793,L,74.0,90.0,2026-12-07 15:11,2026-12-07 23:17,Medium
+2026-12-07,2026-12-07T19:00:00-05:00,401920871,Model,NJIT,Seton Hall,Seton Hall,T2,-25.5,Consensus (7 books),,0.887,,,,0.9882,W,33.0,70.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401920871,Edge,NJIT,Seton Hall,NJIT,T1,25.5,Consensus (7 books),Medium,,0.6,0.5067,,0.0118,L,33.0,70.0,2026-12-07 15:11,2026-12-07 23:17,Medium
+2026-12-07,2026-12-07T19:00:00-05:00,401920821,Model,Houston Christian,SE Louisiana,Houston Christian,T1,-1.5,Consensus (7 books),,0.734,,,,0.5151,L,77.0,84.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401920821,Edge,Houston Christian,SE Louisiana,SE Louisiana,T2,1.5,Consensus (7 books),Medium,,1.08,0.5136,,0.4849,W,77.0,84.0,2026-12-07 15:11,2026-12-07 23:17,Medium
+2026-12-07,2026-12-07T19:00:00-05:00,401920204,Model,North Carolina Central,VCU,VCU,T2,-30.5,Consensus (7 books),,0.591,,,,0.9854,L,63.0,93.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401920204,Edge,North Carolina Central,VCU,North Carolina Central,T1,30.5,Consensus (7 books),Check,,6.51,0.5509,,0.0146,W,63.0,93.0,2026-12-07 15:11,2026-12-07 23:17,Check
+2026-12-07,2026-12-07T19:00:00-05:00,401919832,Model,Mercyhurst,Coppin State,Coppin State,T2,2.5,Consensus (7 books),,1.708,,,,0.5653,W,89.0,87.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401919832,Edge,Mercyhurst,Coppin State,Coppin State,T2,2.5,Consensus (7 books),Medium,,4.31,0.5468,,0.5653,W,89.0,87.0,2026-12-07 15:11,2026-12-07 23:17,Medium
+2026-12-07,2026-12-07T19:00:00-05:00,401919832,Market,Mercyhurst,Coppin State,Coppin State,T2,,Consensus (7 books),,,0.1247,,0.4406,0.5653,L,89.0,87.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401911205,Model,Fairleigh Dickinson,Fordham,Fordham,T2,-17.0,Consensus (7 books),,0.662,,,,0.8788,L,88.0,89.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401911205,Edge,Fairleigh Dickinson,Fordham,Fairleigh Dickinson,T1,17.0,Consensus (7 books),High,,4.14,0.5427,,0.1212,W,88.0,89.0,2026-12-07 15:11,2026-12-07 23:17,High
+2026-12-07,2026-12-07T19:00:00-05:00,401911205,Market,Fairleigh Dickinson,Fordham,Fairleigh Dickinson,T1,,Consensus (7 books),,,0.0562,,0.065,0.1212,L,88.0,89.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401906796,Model,Alabama A&M,Mississippi State,Mississippi State,T2,-26.0,Consensus (6 books),,0.576,,,,0.97,W,57.0,89.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:00:00-05:00,401906796,Edge,Alabama A&M,Mississippi State,Alabama A&M,T1,26.0,Consensus (6 books),High,,5.31,0.547,,0.03,L,57.0,89.0,2026-12-07 15:11,2026-12-07 23:17,High
+2026-12-07,2026-12-07T19:30:00-05:00,401925052,Model,Texas A&M-Corpus Christi,LSU New Orleans,Texas A&M-Corpus Christi,T1,-3.5,Draft Kings (no DraftKings line),,1.711,,,,0.7518,W,86.0,77.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:30:00-05:00,401925052,Edge,Texas A&M-Corpus Christi,LSU New Orleans,Texas A&M-Corpus Christi,T1,-3.5,Draft Kings (no DraftKings line),Low,,3.98,0.5441,,0.7518,W,86.0,77.0,2026-12-07 15:11,2026-12-07 23:17,Low
+2026-12-07,2026-12-07T19:30:00-05:00,401925052,Market,Texas A&M-Corpus Christi,LSU New Orleans,Texas A&M-Corpus Christi,T1,,Draft Kings (no DraftKings line),,,0.1425,,0.6092,0.7518,W,86.0,77.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:30:00-05:00,401924994,Model,Incarnate Word,McNeese,McNeese,T2,-17.5,Consensus (7 books),,0.712,,,,0.9095,L,64.0,70.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:30:00-05:00,401924994,Edge,Incarnate Word,McNeese,Incarnate Word,T1,17.5,Consensus (7 books),High,,2.78,0.5308,,0.0905,W,64.0,70.0,2026-12-07 15:11,2026-12-07 23:17,High
+2026-12-07,2026-12-07T19:30:00-05:00,401917562,Model,Florida Gulf Coast,Loyola Marymount,Loyola Marymount,T2,-7.0,Consensus (7 books),,0.764,,,,0.7242,L,69.0,73.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T19:30:00-05:00,401917562,Edge,Florida Gulf Coast,Loyola Marymount,Florida Gulf Coast,T1,7.0,Consensus (7 books),Medium,,0.45,0.5057,,0.2758,W,69.0,73.0,2026-12-07 15:11,2026-12-07 23:17,Medium
+2026-12-07,2026-12-07T20:00:00-05:00,401918458,Model,William & Mary,Ole Miss,Ole Miss,T2,-21.5,Consensus (8 books),,1.018,,,,0.9842,L,72.0,93.0,2026-12-07 15:11,2026-12-07 23:17,
+2026-12-07,2026-12-07T20:00:00-05:00,401918458,Edge,William & Mary,Ole Miss,Ole Miss,T2,-21.5,Consensus (8 books),Low,,2.13,0.5235,,0.9842,L,72.0,93.0,2026-12-07 15:11,2026-12-07 23:17,Low
 2026-12-07,2026-12-07T21:00:00-05:00,401906810,Model,Alabama State,Oklahoma,Oklahoma,T2,-24.5,Consensus (7 books),,0.713,,,,0.9928,,,,2026-12-07 15:11,,
-2026-12-07,2026-12-07T21:00:00-05:00,401906810,Edge,Alabama State,Oklahoma,Oklahoma,T2,-24.5,Consensus (7 books),Low,,2.44,0.5259,,0.9928,,,,2026-12-07 15:11,,
+2026-12-07,2026-12-07T21:00:00-05:00,401906810,Edge,Alabama State,Oklahoma,Oklahoma,T2,-24.5,Consensus (7 books),Low,,2.44,0.5259,,0.9928,,,,2026-12-07 15:11,,Low
