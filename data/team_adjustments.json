@@ -19846,6 +19846,15 @@
 "poss": 68.35,
 "err_home": 11.8,
 "err_away": 7.53
+},
+"401928400": {
+"skip": "not two D1 teams"
+},
+"401926786": {
+"skip": "not two D1 teams"
+},
+"401921101": {
+"skip": "not two D1 teams"
 }
 },
 "dates_done": [
