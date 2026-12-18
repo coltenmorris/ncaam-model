@@ -132,17 +132,29 @@ CHECK_SPREAD_SHARE = 0.0
 # ---------------------------------------------------------------------------
 # Projection and confidence (chosen with backtest.py; re-run it after changes)
 # ---------------------------------------------------------------------------
-# The projected margin is ESPN's current BPI difference minus home court.
-# If ESPN's current BPI is missing for a team, the locally stored ratings
-# (ESPN preseason BPI + this season's results) are used instead.
-# Tiers for Edge picks:
-#   Check  = edge of CHECK_EDGE+ points (the model is probably missing news)
-#   Low    = the pick is the favorite (favorite picks lost badly in testing)
-#   High   = the pick is the underdog, edge HIGH_EDGE_MIN+ points and the
-#            spread at least HIGH_SPREAD_MIN points
-#   Medium = every other underdog pick
-HIGH_EDGE_MIN = 2.0
-HIGH_SPREAD_MIN = 3.0
+# The projected margin is ESPN's current BPI difference minus home court
+# (locally stored ratings if ESPN's is missing). It decides the Low-tier side
+# and the Medium filter.
+#
+# Possession edge (profiles.py): the underdog's expected edge in offensive
+# rebounding + turnovers against this opponent, in standard units, from both
+# teams' schedule-adjusted offense and defense this season (4+ games needed).
+# The means / standard deviations and cutoffs were measured on games before
+# 2026-12-01 and held up on 2026-12-01 to 12-17.
+POSS_ORB_MEAN = -0.03647
+POSS_ORB_SD = 0.08054
+POSS_TOV_MEAN = -0.01749
+POSS_TOV_SD = 0.04677
+# High   = underdog, possession edge above HIGH_POSS_EDGE (top 25%), and the
+#          underdog isn't missing a regular (players.py)
+# Medium = underdog ESPN also likes with an edge under MEDIUM_EDGE_MAX,
+#          possession edge above MEDIUM_POSS_EDGE (median), not missing a regular
+# Low    = everything else (not a bet)
+HIGH_POSS_EDGE = 0.8957
+MEDIUM_POSS_EDGE = 0.0836
+MEDIUM_EDGE_MAX = 6.0
+# Shown as "Cover %": how often each tier covered in the backtest (Dec 17).
+TIER_RATES = {"High": 0.645, "Medium": 0.528, "Low": 0.503}
 # players.py: a "regular" averages this many minutes in the games he plays.
 REGULAR_MINUTES = 20.0
 # ESPN box scores fetched per run while backfilling the season (about 0.3 s each).

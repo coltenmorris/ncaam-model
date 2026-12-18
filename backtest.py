@@ -3,8 +3,10 @@
 Each game is re-scored with today's settings (config.py):
   * projected margin = ESPN current BPI (away - home) - home court, or the
     locally stored ratings' projection when ESPN's is missing,
-  * Edge = projected margin + closing line, pick = the side the Edge favors,
-  * confidence tier from model.cover_tier (Check / High / Medium / Low),
+  * Edge = projected margin + closing line,
+  * possession edge (profiles.py) and missing regulars (players.py) from the
+    box-score log, using only games before that date,
+  * pick side and tier from model.pick_and_tier (High / Medium / Low),
   * graded against the closing line with the final score.
 
 Run it by hand:   python backtest.py
@@ -12,9 +14,8 @@ It prints the record for every tier, and PASS when High-confidence picks win
 at least config.BACKTEST_TARGET (52%) of graded bets. The daily run calls
 run() too, and the Portfolio tab is built from its picks.
 
-Note: the rules were chosen by testing on this same data, so the record on
-games before the rules were set (2026-11-25) flatters them. Games after that
-date are a true out-of-sample test.
+Note: the possession-edge cutoffs were set on games before 2026-12-01 and
+checked on 2026-12-01 to 12-17. Games after 2026-12-17 are a fresh test.
 """
 from __future__ import annotations
 
@@ -32,8 +33,8 @@ import config  # noqa: E402
 import model  # noqa: E402
 
 DATASET = ROOT / "data" / "model_dataset.csv"
-RULES_SET_ON = "2026-11-25"
-TIERS = ("High", "Medium", "Low", "Check")
+RULES_SET_ON = "2026-12-17"   # current tiers set using games through this date
+TIERS = ("High", "Medium", "Low")
 
 
 def _num(x):
@@ -48,8 +49,20 @@ def _bool(x) -> bool:
     return str(x).strip().lower() in ("true", "1", "yes")
 
 
-def score(df: pd.DataFrame) -> list[dict]:
+def _ids(r, log):
+    t1, t2 = r.get("t1_espn_id"), r.get("t2_espn_id")
+    g = (log or {}).get("games", {}).get(str(r["game_id"])) or {}
+    if (t1 is None or t1 != t1) and g.get("away"):
+        t1, t2 = g["away"], g["home"]
+    if t1 is None or t1 != t1 or t2 is None or t2 != t2:
+        return None, None
+    return str(t1).split(".")[0], str(t2).split(".")[0]
+
+
+def score(df: pd.DataFrame, log: dict | None = None) -> list[dict]:
     """One pick per game with a closing line, re-scored with the current rules."""
+    from profiles import Profiles
+    prof = Profiles(log or {})
     bets = []
     for _, r in df.iterrows():
         t1_line = _num(r.get("close_t1_line"))
@@ -65,13 +78,17 @@ def score(df: pd.DataFrame) -> list[dict]:
         if proj is None:
             continue
         edge = proj + t1_line
-        if edge == 0:
+        t1, t2 = _ids(r, log)
+        pe = None
+        if t1 and t1_line != 0:
+            dog_id, fav_id = (t1, t2) if t1_line > 0 else (t2, t1)
+            pe = prof.possession_edge(dog_id, fav_id, str(r["date"])[:10])
+        dog_out = _num(r.get("t1_regulars_out" if t1_line > 0 else "t2_regulars_out")) if t1_line else None
+        side, tier = model.pick_and_tier(edge, t1_line, pe, dog_out)
+        if not side:
             continue
-        side = "T1" if edge > 0 else "T2"
         pick_line = t1_line if side == "T1" else -t1_line
-        spread = abs(t1_line)
-        p = model.cover_probability(edge, spread)
-        tier = model.cover_tier(p, edge, spread, pick_line)
+        pick_edge = edge if side == "T1" else -edge
         s1, s2 = _num(r.get("t1_score")), _num(r.get("t2_score"))
         result = None
         if s1 is not None and s2 is not None:
@@ -81,7 +98,8 @@ def score(df: pd.DataFrame) -> list[dict]:
             "date": str(r["date"]), "start": r.get("start"), "game_id": str(r["game_id"]),
             "away": r["away"], "home": r["home"], "side": side,
             "team": r["away"] if side == "T1" else r["home"], "line": pick_line,
-            "edge": round(abs(edge), 2), "cover": round(p, 4), "conf": tier, "proj_source": src,
+            "edge": round(pick_edge, 2), "cover": model.tier_rate(tier), "conf": tier, "proj_source": src,
+            "poss_edge": None if pe is None else round(pe, 3),
             "result": result, "s1": s1, "s2": s2,
             "out_pick": _num(r.get("t1_regulars_out" if side == "T1" else "t2_regulars_out")),
             "out_opp": _num(r.get("t2_regulars_out" if side == "T1" else "t1_regulars_out")),
@@ -98,9 +116,19 @@ def _summary(bets: list[dict]) -> dict:
             "units": round(w * 100 / 110 - l, 2), "pending": sum(b["result"] is None for b in bets)}
 
 
+def _load_log(data_dir: Path) -> dict:
+    import json
+    p = Path(data_dir) / "player_log.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def run(path: Path = DATASET) -> dict:
     df = pd.read_csv(path, dtype={"game_id": str, "date": str})
-    bets = score(df)
+    log = _load_log(Path(path).parent)
+    bets = score(df, log)
     tiers = {t: _summary([b for b in bets if b["conf"] == t]) for t in TIERS}
     tiers["Overall"] = _summary(bets)
     after = [b for b in bets if b["date"] > RULES_SET_ON and b["conf"] == "High"]
@@ -127,7 +155,7 @@ def run(path: Path = DATASET) -> dict:
 # Edge picks logged before the new rules went live (the 2026-11-26 03:54 ET
 # merge) came from the old model. rebuild_history() swaps them for the
 # backtest picks so the History and Success Rate tabs match the backtest.
-OLD_MODEL_BEFORE = "2026-11-26 03:54"
+OLD_MODEL_BEFORE = "2026-12-18 01:15"   # Eastern; picks logged before this used older rules
 
 
 def rebuild_history(history: Path, dataset: Path = DATASET, before: str = OLD_MODEL_BEFORE) -> dict:
@@ -139,11 +167,12 @@ def rebuild_history(history: Path, dataset: Path = DATASET, before: str = OLD_MO
     hist = tracker.load(history)
     is_edge = hist["pick_type"] == "Edge"
     logged = hist["logged_at"].fillna("").astype(str)
-    old = is_edge & (logged < before) & (logged != "backtest")
+    old = is_edge & ((logged < before) | (logged == "backtest"))
     backup = history.with_name("pick_history_old_model_edge.csv")
-    if old.any():
+    real = old & (logged != "backtest")
+    if real.any():
         prev = tracker.load(backup) if backup.exists() else pd.DataFrame(columns=tracker.COLUMNS)
-        tracker.save(pd.concat([prev, hist[old]], ignore_index=True), backup)
+        tracker.save(pd.concat([prev, hist[real]], ignore_index=True), backup)
     old_games = set(hist.loc[old, "game_id"].astype(str))
     kept_edge = set(hist.loc[is_edge & ~old, "game_id"].astype(str))
     ds = pd.read_csv(dataset, dtype={"game_id": str, "date": str})
@@ -151,7 +180,7 @@ def rebuild_history(history: Path, dataset: Path = DATASET, before: str = OLD_MO
     cutoff_day = before[:10]
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     rows = []
-    for b in score(ds):
+    for b in score(ds, _load_log(Path(dataset).parent)):
         gid = b["game_id"]
         if gid in kept_edge or not (gid in old_games or b["date"] < cutoff_day):
             continue
@@ -190,10 +219,11 @@ def main() -> int:
               f"({r['dropped_games']} games had no backtest pick; originals in pick_history_old_model_edge.csv)\n")
     bt = run()
     print(f"Backtest of {bt['games']} graded games in {DATASET.name} (closing lines, -110)")
-    print(f"Rules: underdog picks, High = edge {config.HIGH_EDGE_MIN:g}+ pts on a spread of "
-          f"{config.HIGH_SPREAD_MIN:g}+, Check = edge {config.CHECK_EDGE:g}+, favorites = Low\n")
+    print(f"Rules: High = underdog with a top-25% possession edge (> {model.HIGH_POSS_EDGE:.2f}), not missing a regular;")
+    print(f"       Medium = ESPN also likes the underdog, edge under {model.MEDIUM_EDGE_MAX:g}, possession edge"
+          f" above median (> {model.MEDIUM_POSS_EDGE:.2f}), not missing a regular; Low = everything else\n")
     print(f"{'Tier':8s} {'Record':>12s} {'Win %':>7s} {'Units':>8s}")
-    for t in ("High", "Medium", "Low", "Check", "Overall"):
+    for t in ("High", "Medium", "Low", "Overall"):
         s = bt["tiers"][t]
         rate = f"{s['rate']:.1%}" if s["rate"] is not None else "n/a"
         print(f"{t:8s} {s['w']:>5d}-{s['l']:<4d}{s['p']:>2d}P {rate:>7s} {s['units']:>+8.1f}")

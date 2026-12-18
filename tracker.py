@@ -106,7 +106,7 @@ def log_picks(results: pd.DataFrame, day: date, path: Path) -> int:
                 ev = r.get("Enhanced Value")
                 add("Model", r["_model_side"],
                     enhanced_value=round(float(ev), 3) if ev is not None else None)
-            if r.get("_edge_side") and (r.get("_edge") or 0) >= config.EDGE_LOG_MIN:
+            if r.get("_edge_side") and abs(r.get("_edge") or 0) >= config.EDGE_LOG_MIN:
                 add("Edge", r["_edge_side"], edge=round(float(r["_edge"]), 2),
                     confidence=r.get("Confidence", ""),
                     cover_prob=round(float(r["_cover"]), 4) if r.get("_cover") is not None else None)
@@ -235,30 +235,10 @@ def daily_trend(path: Path, pick_type: str = "Edge") -> pd.DataFrame:
 
 
 def relabel_edge_picks(path: Path) -> int:
-    """Re-score every Edge pick's Cover % and Confidence with the current rules,
-    from the edge and line saved with the pick, so every tier on the Success
-    Rate and Portfolio tabs uses one definition. The label the pick had when it
-    was logged is kept in confidence_logged."""
-    import model
-    hist = load(path)
-    if hist.empty:
-        return 0
-    changed = 0
-    for idx in hist.index[hist["pick_type"] == "Edge"]:
-        edge, line = hist.at[idx, "edge"], hist.at[idx, "pick_line"]
-        if edge is None or pd.isna(edge):
-            continue
-        spread = abs(float(line)) if line is not None and not pd.isna(line) else None
-        p = model.cover_probability(float(edge), spread)
-        pl = float(line) if line is not None and not pd.isna(line) else None
-        tier = model.cover_tier(p, float(edge), spread, pl)
-        if hist.at[idx, "confidence_logged"] in (None, "") or pd.isna(hist.at[idx, "confidence_logged"]):
-            hist.at[idx, "confidence_logged"] = hist.at[idx, "confidence"] or ""
-        if hist.at[idx, "confidence"] != tier or hist.at[idx, "cover_prob"] != round(p, 4):
-            hist.at[idx, "confidence"], hist.at[idx, "cover_prob"] = tier, round(p, 4)
-            changed += 1
-    save(hist, path)
-    return changed
+    """No longer used: the tiers depend on player availability and team
+    possession profiles at game time, which the pick history doesn't store.
+    Past picks are re-scored by backtest.py --rebuild-history instead."""
+    return 0
 
 
 def market_check(path: Path) -> dict:

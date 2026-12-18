@@ -148,15 +148,18 @@ one shows 0 all season, find the series on their site and set `KALSHI_SERIES` or
 - report.py: console output and dashboard
 - data/pick_history.csv: the full pick history (back this file up)
 
-## Backtest and confidence tiers (2026-11-25)
-- Ratings come only from ESPN BPI (or the copy saved in `data/ratings_*.csv` when
-  ESPN is down). Barttorvik is no longer used.
-- Projected margin = ESPN current BPI (away - home) - home court.
-- Edge pick tiers: **High** = underdog, edge 2-6 pts, spread 3+. **Medium** = other
-  underdogs. **Low** = the pick is the favorite. **Check** = edge 6+ pts.
-- `python backtest.py` re-scores every game in `data/model_dataset.csv` with the
-  current rules and prints PASS when High picks win 52%+. Each daily run does the
-  same, and the Portfolio tab (High confidence by default) is built from it.
+## Confidence tiers (2026-12-18)
+- Ratings come only from ESPN BPI (or the saved copy in `data/ratings_*.csv`).
+- **Possession edge** (`profiles.py`): the underdog's expected edge in offensive
+  rebounding + turnovers against this opponent, from both teams' schedule-adjusted
+  offense and defense this season (needs 4+ games per team).
+- **High** = underdog with a top-25% possession edge, not missing a regular.
+  **Medium** = underdog ESPN also likes (edge under 6), possession edge above median,
+  not missing a regular. **Low** = everything else (not a bet).
+- `python backtest.py` re-scores every game in `data/model_dataset.csv` with these
+  rules (High 149-82, 64.5% through Dec 17). `python backtest.py --rebuild-history`
+  swaps Edge picks logged under older rules for the backtest picks (originals go to
+  `data/pick_history_old_model_edge.csv`).
 
 ## Player availability, box scores and injuries (players.py)
 Each run saves every finished game's ESPN box score to `data/player_log.json`

@@ -45,7 +45,8 @@ BOX_STATS = ("fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "reb", "ast", "to
 PRE_COLS = ("espn_id", "games", "record", "rest_days", "last5_margin",
             "regulars_out", "min_out", "out_players", "injuries", "inj_out")
 DATASET_COLUMNS = ([f"{s}_{c}" for c in PRE_COLS for s in ("t1", "t2")]
-                   + [f"{s}_{c}" for c in BOX_STATS for s in ("t1", "t2")])
+                   + [f"{s}_{c}" for c in BOX_STATS for s in ("t1", "t2")]
+                   + ["dog_poss_edge"])
 
 _session = requests.Session()
 _session.headers["User-Agent"] = config.USER_AGENT
@@ -340,6 +341,8 @@ def fill_dataset(path: Path, st: dict, games: list | None = None, injuries: dict
         df[c] = df[c].astype(object)
     ids = {g["game_id"]: (g["away"].get("id"), g["home"].get("id")) for g in games or []}
     by_team = _team_games(st)
+    from profiles import Profiles
+    prof = Profiles(st)
     changed = 0
     for i, r in df.iterrows():
         gid = str(r["game_id"])
@@ -368,6 +371,14 @@ def fill_dataset(path: Path, st: dict, games: list | None = None, injuries: dict
                 items = inj.get(tid) or []
                 row[f"{s}_injuries"] = "; ".join(f"{n} ({stt})" for n, stt in items)
                 row[f"{s}_inj_out"] = sum(1 for _, stt in items if stt.lower().startswith("out"))
+        try:
+            line = float(r.get("close_t1_line"))
+        except (TypeError, ValueError):
+            line = float("nan")
+        if line == line and line != 0:
+            dog, fav = (t1, t2) if line > 0 else (t2, t1)
+            pe = prof.possession_edge(dog, fav, as_of)
+            row["dog_poss_edge"] = None if pe is None else round(pe, 4)
         for k, v in row.items():
             old = r.get(k)
             if v is None or (not isinstance(old, str) and pd.notna(old) and str(old) == str(v)):
@@ -380,9 +391,34 @@ def fill_dataset(path: Path, st: dict, games: list | None = None, injuries: dict
     return changed
 
 
-def run(data_dir: Path, dataset: Path, season: int, games: list | None = None) -> str:
-    st, msg = update_log(data_dir, season)
+def attach_features(rows: list, st: dict, day) -> int:
+    """Put each upcoming game's possession edge (underdog's side) and the
+    regulars each team is missing onto the model input rows, so the pick and
+    its tier can use them. Returns how many games got a possession edge."""
+    from profiles import Profiles
+    prof = Profiles(st)
+    by_team = _team_games(st)
+    as_of = str(day)[:10]
+    n = 0
+    for r in rows:
+        t1, t2 = r.get("t1_id"), r.get("t2_id")
+        if not (t1 and t2):
+            continue
+        for s, tid in (("t1", t1), ("t2", t2)):
+            r[f"{s}_out"] = availability(tid, as_of, by_team, st["names"]).get("regulars_out")
+        spread, fav = r.get("spread"), r.get("fav")
+        if spread and fav in ("T1", "T2"):
+            dog_id, fav_id = (t2, t1) if fav == "T1" else (t1, t2)
+            r["poss_edge"] = prof.possession_edge(dog_id, fav_id, as_of)
+            n += r["poss_edge"] is not None
+    return n
+
+
+def run(data_dir: Path, dataset: Path, season: int, games: list | None = None, st: dict | None = None,
+        log_msg: str = "") -> str:
+    if st is None:
+        st, log_msg = update_log(data_dir, season)
     inj = pregame_injuries(games) if games else {}
     n = fill_dataset(dataset, st, games, inj)
     posted = sum(1 for v in inj.values() if any(v.values()))
-    return f"{msg}; availability filled ({n} values); ESPN injury lists on {posted} of {len(inj)} upcoming games"
+    return f"{log_msg}; availability filled ({n} values); ESPN injury lists on {posted} of {len(inj)} upcoming games"

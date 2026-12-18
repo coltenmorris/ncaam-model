@@ -20,7 +20,7 @@ import config
 TODAY_COLS = [
     ("Time", "Time"), ("T1 Team", "Away"), ("T2 Team", "Home"), ("Line", "Line"),
     ("Books", "Books"), ("Best T1", "Best away"), ("Best T2", "Best home"),
-    ("Proj T1 Margin", "Proj away margin"), ("Edge Pick", "Edge pick"), ("Edge Size", "Edge"), ("Cover %", "Cover %"),
+    ("Proj T1 Margin", "Proj away margin"), ("Edge Pick", "Edge pick"), ("Edge Size", "Edge"), ("Poss Edge", "Poss. edge"), ("Cover %", "Cover %"),
     ("Model T1 Win%", "Model away win"), ("Market T1 Win%", "Market away win"),
     ("Confidence", "Conf."), ("Model Pick", "Model pick"),
     ("Line Source", "Line source"), ("Line Tag", "Line tag"), ("_start", "Start"),
@@ -283,19 +283,15 @@ def live_picks(results: pd.DataFrame, history: pd.DataFrame | None = None) -> di
 
 
 def conf_key() -> list[dict]:
-    hi_e = getattr(config, "HIGH_EDGE_MIN", 2.0)
-    hi_s = getattr(config, "HIGH_SPREAD_MIN", 3.0)
-    ce = getattr(config, "CHECK_EDGE", 6.0)
+    r = getattr(config, "TIER_RATES", {})
+    f = lambda t: f" Backtest: {r[t]:.1%} covered." if t in r else ""
     return [
-        {"tier": "High", "range": f"Underdog, edge {hi_e:g} to {ce:g} pts, spread {hi_s:g}+",
-         "text": "The spots that won 52%+ in the backtest (python backtest.py). The default Portfolio."},
-        {"tier": "Medium", "range": f"Other underdogs, edge under {ce:g}",
-         "text": "Small edges or tiny spreads. About break-even in testing."},
-        {"tier": "Low", "range": "The pick is the favorite (or a pick'em)",
-         "text": "Favorite picks lost badly in testing. Not recommended."},
-        {"tier": "Check", "range": f"Edge {ce:g}+ pts",
-         "text": "The model and the books disagree too much to trust. Usually injuries, roster changes or "
-                 "a stale rating. Check the news first; if nothing explains it, pass."},
+        {"tier": "High", "range": "Underdog, top-25% possession edge, no regular missing",
+         "text": "The underdog should win the rebounding and turnover battle against this favorite. The bet." + f("High")},
+        {"tier": "Medium", "range": "Underdog ESPN also likes, possession edge above median",
+         "text": "A smaller possession edge plus ESPN's projection. Close to break-even (52.4% at -110)." + f("Medium")},
+        {"tier": "Low", "range": "Everything else",
+         "text": "No possession edge, a missing regular, or a favorite. Not a bet; the ESPN side is shown for reference." + f("Low")},
     ]
 
 
@@ -314,12 +310,13 @@ def tips() -> dict:
             "Best away": "The most points available on the away team at any single book. Higher is better for an away bet.",
             "Best home": "The most points available on the home team at any single book. Higher is better for a home bet.",
             "Proj away margin": f"Points the model expects the away team to win (+) or lose (-) by: ESPN's current BPI (away - home), minus {hca:g} for home court. If ESPN's current BPI is missing for a team, the locally saved ratings are used instead.",
-            "Edge pick": "The side the model likes against the spread, at the line shown. It is whichever side the Edge points to.",
-            "Edge": "How many points the model disagrees with the line. |Proj away margin + away line|. Example: model Arizona by 34.3, line Arizona -31, edge 3.3 on Arizona. Yellow = 2+, green = 4+.",
+            "Edge pick": "The bet for this game. High and Medium picks are always the underdog; Low shows the side ESPN's projection likes, for reference.",
+            "Poss. edge": "The underdog's expected edge in offensive rebounding plus turnovers against this opponent, in standard units, from each team's offense and defense this season (adjusted for schedule). Above " + f"{getattr(config, 'HIGH_POSS_EDGE', 0.8957):.2f}" + " is the top 25% (High). Blank = a team has played fewer than 4 games.",
+            "Edge": "How many points ESPN's projection is better than the line for the pick (negative = ESPN likes the other side; High picks can still be on the underdog then).",
             "Model away win": f"Model's chance the away team wins outright (spread ignored). Normal distribution of the projected margin with a standard deviation of {config.MARGIN_STDEV:g} points.",
             "Market away win": "The market's chance the away team wins outright: average of Kalshi and Polymarket prices, or the sportsbooks' moneylines with the bookmaker's cut removed if neither lists the game.",
-            "Cover %": "Estimated chance the Edge pick covers. Very large edges are flattened (they are usually a model miss, not value), only " + f"{getattr(config, 'COVER_MODEL_WEIGHT', 0.35):.0%}" + " of the model's disagreement with the line is trusted, and lopsided games get a wider range of outcomes. A 3 point edge is about 53.5%, 7 points about 56%. Realistic values stay between 50% and 58%. Break-even at -110 is 52.4%.",
-            "Conf.": "High = underdog pick with an edge of " + f"{getattr(config, 'HIGH_EDGE_MIN', 2.0):g}" + "+ points on a spread of " + f"{getattr(config, 'HIGH_SPREAD_MIN', 3.0):g}" + "+. Medium = other underdogs. Low = the pick is the favorite. Check = an edge of " + f"{getattr(config, 'CHECK_EDGE', 6.0):g}" + "+ points: the model and the books disagree too much to trust. See the key below the table.",
+            "Cover %": "How often picks in this tier have covered the spread in the backtest. Break-even at -110 is 52.4%.",
+            "Conf.": "High = underdog with a top-25% possession edge (it should win the offensive rebounding and turnover battle) and no regular missing. Medium = underdog ESPN also likes, with a possession edge above median. Low = everything else. See the key below the table.",
             "Model pick": "The team with the better weighted efficiency (Wtd Eff). It always backs the stronger team and does not check whether it is stronger by more than the line. Use Edge for that.",
         },
         "power": {
@@ -376,7 +373,9 @@ def build_payload(day: date, results: pd.DataFrame, record: pd.DataFrame, trend:
                   backtest: dict | None = None) -> dict:
     today = pd.DataFrame()
     if not results.empty and "Edge Size" in results:
-        today = results[results["Line"].fillna("") != ""].sort_values("Edge Size", ascending=False, na_position="last")
+        today = results[results["Line"].fillna("") != ""].copy()
+        today["_tier"] = today["Confidence"].map({"High": 0, "Medium": 1}).fillna(2)
+        today = today.sort_values(["_tier", "Poss Edge"], ascending=[True, False], na_position="last")
     hist = history.copy()
     if not hist.empty:
         hist = hist.sort_values(["date", "start"], ascending=[False, True], na_position="last").head(3000)
@@ -389,6 +388,8 @@ def build_payload(day: date, results: pd.DataFrame, record: pd.DataFrame, trend:
         "tips": tips(),
         "ratingsSource": ratings_source,
         "confKey": conf_key(),
+        "possHigh": getattr(config, "HIGH_POSS_EDGE", 0.8957),
+        "possMed": getattr(config, "MEDIUM_POSS_EDGE", 0.0836),
         "today": {"cols": [h for _, h in TODAY_COLS], "rows": _records(today, TODAY_COLS)},
         "record": {"cols": list(record.columns), "rows": _records(record, [(c, c) for c in record.columns])},
         "trend": {"cols": list(trend.columns), "rows": _records(trend, [(c, c) for c in trend.columns])},
@@ -723,9 +724,9 @@ footer a{color:var(--ink)}
   <section id="today">
     <div class="tiles" id="todayTiles"></div>
     <div class="card">
-      <div class="card-h"><h2>Today's board</h2><span class="lbl muted">Sorted by edge</span></div>
+      <div class="card-h"><h2>Today's board</h2><span class="lbl muted">Sorted by confidence, then possession edge</span></div>
       <div class="controls">
-        <label class="lbl muted" for="edgeMin">Edge at least</label>
+        <label class="lbl muted" for="edgeMin">Show</label>
         <select id="edgeMin"></select>
         <input type="search" id="todaySearch" placeholder="Search team">
         <label class="chk" id="todayMoreWrap"><input type="checkbox" id="todayMore"> Show all columns</label>
@@ -985,14 +986,14 @@ function table(host, cols, rows, fmt, tipMap, sortBy) {
 const T = D.today, ti = n => T.cols.indexOf(n);
 const buckets = D.edgeBuckets.length ? D.edgeBuckets : [0, 2, 4, 6];
 const b1 = buckets[1] || 2, b2 = buckets[2] || 4;
-buckets.forEach(b => $('edgeMin').append(el('option', {value: b, textContent: b === 0 ? 'Any' : b + '+ pts'})));
-$('edgeMin').value = b1;
+[['hm', 'High + Medium'], ['h', 'High only'], ['all', 'All games']].forEach(([v, t]) => $('edgeMin').append(el('option', {value: v, textContent: t})));
+$('edgeMin').value = 'hm';
 const nStrong = T.rows.filter(r => isNum(r[ti('Edge')]) && r[ti('Edge')] >= b1).length;
 const nBig = T.rows.filter(r => isNum(r[ti('Edge')]) && r[ti('Edge')] >= b2).length;
 tile($('todayTiles'), 1, 'Games', D.games, 'On the ESPN schedule', '');
 tile($('todayTiles'), 2, 'Edges ' + b2 + '+', nBig, nStrong + ' at ' + b1 + '+ points', 'blue');
 tile($('todayTiles'), 3, 'With a line', T.rows.length, 'Priced by sportsbooks', '');
-tile($('todayTiles'), 4, 'High confidence', T.rows.filter(r => r[ti('Conf.')] === 'High').length, T.rows.filter(r => r[ti('Conf.')] === 'Medium').length + ' Medium \u00b7 ' + T.rows.filter(r => r[ti('Conf.')] === 'Check').length + ' Check', 'black');
+tile($('todayTiles'), 4, 'High confidence', T.rows.filter(r => r[ti('Conf.')] === 'High').length, T.rows.filter(r => r[ti('Conf.')] === 'Medium').length + ' Medium \u00b7 bet the underdog', 'black');
 let lineTags = {};
 const subTag = t => t && t !== 'DK' && t !== 'CONS';
 function fmtToday(c, v, r) {
@@ -1002,17 +1003,18 @@ function fmtToday(c, v, r) {
     if (subTag(tag)) return el('span', null, [document.createTextNode(v), tagBtn(tag, src)]);
   }
   if (c === 'Edge') return chip(v.toFixed(1), v >= b2 ? 'hi' : v >= b1 ? 'md' : '');
+  if (c === 'Poss. edge') return chip((v > 0 ? '+' : '') + v.toFixed(2), v > D.possHigh ? 'hi' : v > D.possMed ? 'md' : '');
   if (c === 'Conf.') return v ? chip(v === 'Check' ? 'Check' : v, v === 'High' ? 'hi' : v === 'Medium' ? 'md' : v === 'Check' ? 'L' : '') : '';
   if (c.indexOf('win') >= 0 || c === 'Cover %') return pct(v);
   if (c.indexOf('margin') >= 0 || c.indexOf('Best') === 0) return sgn(v);
   return null;
 }
-const MAIN = ['Time', 'Matchup', 'Line', 'Edge pick', 'Edge', 'Cover %', 'Conf.'];
+const MAIN = ['Time', 'Matchup', 'Line', 'Edge pick', 'Poss. edge', 'Edge', 'Cover %', 'Conf.'];
 const MORE = ['Proj away margin', 'Model away win', 'Market away win', 'Books', 'Best away', 'Best home'];
 const short = v => v == null ? '' : String(v).replace(/ covers$/, '');
 function todayRows() {
-  const min = +$('edgeMin').value, q = $('todaySearch').value.trim().toLowerCase();
-  return T.rows.filter(r => (min === 0 || (isNum(r[ti('Edge')]) && r[ti('Edge')] >= min)) &&
+  const show = $('edgeMin').value, q = $('todaySearch').value.trim().toLowerCase(), cf = r => r[ti('Conf.')];
+  return T.rows.filter(r => (show === 'all' || cf(r) === 'High' || (show === 'hm' && cf(r) === 'Medium')) &&
     (!q || (String(r[ti('Away')]) + ' ' + String(r[ti('Home')])).toLowerCase().includes(q)));
 }
 function drawToday() {

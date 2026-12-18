@@ -78,24 +78,46 @@ def cover_probability(edge_pts, spread=None):
     return 0.5 * (1 + math.erf(z / math.sqrt(2)))
 
 
-HIGH_EDGE_MIN = getattr(config, "HIGH_EDGE_MIN", 2.0)
-HIGH_SPREAD_MIN = getattr(config, "HIGH_SPREAD_MIN", 3.0)
+HIGH_POSS_EDGE = float(getattr(config, "HIGH_POSS_EDGE", 0.8957))
+MEDIUM_POSS_EDGE = float(getattr(config, "MEDIUM_POSS_EDGE", 0.0836))
+MEDIUM_EDGE_MAX = float(getattr(config, "MEDIUM_EDGE_MAX", 6.0))
+TIER_RATES = dict(getattr(config, "TIER_RATES", {"High": 0.645, "Medium": 0.528, "Low": 0.493}))
+
+
+def pick_and_tier(edge, t1_line, poss_edge=None, dog_out=None):
+    """Edge pick side and confidence tier (rules chosen with backtest.py).
+
+    edge      ESPN projected T1 margin + T1 line (> 0 favors T1)
+    t1_line   the T1 spread (> 0 = T1 is the underdog)
+    poss_edge the underdog's possession edge (profiles.py), None if unknown
+    dog_out   regulars the underdog is missing (players.py), None if unknown
+
+    High   = take the underdog: possession edge above HIGH_POSS_EDGE (top 25%)
+             and the underdog isn't missing a regular
+    Medium = take the underdog: ESPN also likes it, edge under MEDIUM_EDGE_MAX,
+             possession edge above MEDIUM_POSS_EDGE (median), not missing a regular
+    Low    = everything else (the ESPN side is shown, but these aren't bets)"""
+    if t1_line is None or edge is None:
+        return None, ""
+    dog = "T1" if t1_line > 0 else "T2" if t1_line < 0 else None
+    espn_side = None if edge == 0 else ("T1" if edge > 0 else "T2")
+    healthy = not (dog_out is not None and dog_out == dog_out and dog_out > 0)
+    if dog and poss_edge is not None and poss_edge == poss_edge and healthy:
+        if poss_edge > HIGH_POSS_EDGE:
+            return dog, "High"
+        if espn_side == dog and abs(edge) < MEDIUM_EDGE_MAX and poss_edge > MEDIUM_POSS_EDGE:
+            return dog, "Medium"
+    return espn_side, "Low"
+
+
+def tier_rate(tier):
+    """How often picks in this tier have covered in the backtest."""
+    return TIER_RATES.get(tier)
 
 
 def cover_tier(p, edge_pts=None, spread=None, pick_line=None):
-    """Confidence for an Edge pick (rules chosen with backtest.py):
-    Check = edge too big to trust, Low = the pick is the favorite (or a pick'em),
-    High = underdog with an edge of HIGH_EDGE_MIN+ on a spread of HIGH_SPREAD_MIN+,
-    Medium = any other underdog."""
-    if p is None and edge_pts is None:
-        return ""
-    if edge_pts is not None and abs(edge_pts) >= check_threshold(spread):
-        return "Check"
-    if pick_line is None or pick_line != pick_line or pick_line <= 0:
-        return "Low"
-    if edge_pts is not None and abs(edge_pts) >= HIGH_EDGE_MIN and abs(spread or 0) >= HIGH_SPREAD_MIN:
-        return "High"
-    return "Medium"
+    """Old rule, kept only so older callers don't break."""
+    return ""
 
 
 def projection(espn_t1, espn_t2, local_proj, neutral):
@@ -160,6 +182,8 @@ def build_rows(games: list[dict], matcher) -> list[dict]:
             "espn_t2": h["location"] or h["short"],
             "t1": t1,
             "t2": t2,
+            "t1_id": str(a.get("id") or ""),
+            "t2_id": str(h.get("id") or ""),
             "venue": g.get("venue", ""),
             "neutral": g.get("neutral", False),
             "line_text": line_text,
@@ -282,7 +306,11 @@ def run_model(rows: list[dict], ratings: pd.DataFrame) -> pd.DataFrame:
         proj, proj_src = projection(e1, e2, local_proj, row["neutral"])
         espn_proj = proj if proj_src == "ESPN BPI" else None
         edge = (proj + t1_line) if t1_line is not None else None
-        edge_side = None if edge is None or edge == 0 else ("T1" if edge > 0 else "T2")
+        dog = None if not t1_line else ("T1" if t1_line > 0 else "T2")
+        poss = row.get("poss_edge")
+        dog_out = row.get("t1_out") if dog == "T1" else row.get("t2_out") if dog == "T2" else None
+        edge_side, tier = pick_and_tier(edge, t1_line, poss, dog_out)
+        pick_edge = None if edge is None or not edge_side else (edge if edge_side == "T1" else -edge)
         model_p = 0.5 * (1 + math.erf(proj / (config.MARGIN_STDEV * math.sqrt(2))))
         mkt_p = row.get("mkt_t1_prob")
         p_edge = (model_p - mkt_p) if mkt_p is not None else None
@@ -306,8 +334,10 @@ def run_model(rows: list[dict], ratings: pd.DataFrame) -> pd.DataFrame:
             "Edge vs Line (T1)": edge,
             "Edge Pick": (f"{edge_team} {'PK' if t1_line == 0 else format(t1_line if edge_side == 'T1' else -t1_line, '+g')}"
                           if edge_side else ""),
-            "Edge Size": abs(edge) if edge is not None else None,
-            "Cover %": cover_probability(edge, L),
+            "Edge Size": pick_edge,
+            "Poss Edge": poss,
+            "Dog Regulars Out": dog_out,
+            "Cover %": tier_rate(tier),
             "Model T1 Win%": model_p,
             "Book T1 Win%": row.get("book_t1_prob"),
             "Kalshi T1 Win%": row.get("kalshi_t1_prob"),
@@ -317,14 +347,13 @@ def run_model(rows: list[dict], ratings: pd.DataFrame) -> pd.DataFrame:
         })
         if not legacy:
             # Confidence = chance the Edge pick covers (replaces the old Enhanced Value tiers)
-            pick_line = None if not edge_side else (t1_line if edge_side == "T1" else -t1_line)
-            rec["Confidence"] = cover_tier(rec["Cover %"], edge, L, pick_line)
+            rec["Confidence"] = tier
 
         rec.update({
             "game_id": row["game_id"], "_start": row.get("start"),
             "_watch_side": pick_side, "_model_side": BE_side, "_t1_line": t1_line,
-            "_cover": cover_probability(edge, L),
-            "_edge_side": edge_side, "_edge": abs(edge) if edge is not None else None,
+            "_cover": tier_rate(tier),
+            "_edge_side": edge_side, "_edge": pick_edge,
             "_mkt_side": mkt_side, "_p_edge": abs(p_edge) if p_edge is not None else None,
             "_mkt_prob": (mkt_p if mkt_side == "T1" else 1 - mkt_p) if mkt_side else None,
         })

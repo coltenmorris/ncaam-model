@@ -55,7 +55,7 @@ from model import build_rows, run_model  # noqa: E402
 from names import TeamMatcher  # noqa: E402
 
 VERSION = "2026-11-25.1"
-CODE_FILES = ("backtest", "config", "espn", "gamelog", "results", "markets", "model", "names", "odds_api", "players", "report", "torvik", "tracker", "web")
+CODE_FILES = ("backtest", "config", "profiles", "espn", "gamelog", "results", "markets", "model", "names", "odds_api", "players", "report", "torvik", "tracker", "web")
 
 
 def code_check() -> tuple[str, list[str]]:
@@ -277,6 +277,7 @@ def run(args) -> int:
         notes.append(f"Ratings source skipped: {err}")
 
     games, results, rows = [], pd.DataFrame(), []
+    player_log, log_msg = None, ""
     if not args.grade_only:
         print(f"Downloading ESPN schedule for {day:%Y-%m-%d}...")
         try:
@@ -317,6 +318,14 @@ def run(args) -> int:
             notes += msgs
 
             rows = build_rows(games, matcher)
+            try:
+                import players
+                print("Updating box scores, player availability and possession profiles...")
+                player_log, log_msg = players.update_log(DATA, torvik.season_for(day))
+                n_pe = players.attach_features(rows, player_log, day)
+                notes.append(f"Possession profiles: {n_pe} of {len(rows)} games rated (teams need 4+ games)")
+            except Exception as e:
+                notes.append(f"Possession profiles skipped ({e.__class__.__name__}: {e}); every pick is Low")
             results = run_model(rows, ratings)
             results = keep_logged_picks(results, games)
             try:
@@ -343,7 +352,9 @@ def run(args) -> int:
     try:
         import players
         print("Updating box scores and player availability...")
-        msg = players.run(DATA, DATASET, torvik.season_for(day), games)
+        msg = players.run(DATA, DATASET, torvik.season_for(day), games,
+                          st=player_log, log_msg=log_msg) if player_log else \
+            players.run(DATA, DATASET, torvik.season_for(day), games)
         print(f"  {msg}")
         notes.append(msg)
     except Exception as e:
