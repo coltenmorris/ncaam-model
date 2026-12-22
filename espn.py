@@ -197,7 +197,7 @@ def get_games(day: date) -> list[dict]:
 
 
 SUMMARY_URL = ("https://site.api.espn.com/apis/site/v2/sports/basketball/"
-               "mens-college-basketball/summary")
+               f"{config.ESPN_LEAGUE}/summary")
 
 
 def get_game_result(game_id: str) -> dict | None:

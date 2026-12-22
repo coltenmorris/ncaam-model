@@ -7,6 +7,16 @@ Every number that drives the model lives here (this replaces the old
 
 VERSION = "2026-11-25.1"
 
+import os as _os
+
+# ---------------------------------------------------------------------------
+# Which sport: NCAA_SPORT=womens runs the women's model (womens.py sets it).
+# Women's settings that differ are at the bottom of this file.
+# ---------------------------------------------------------------------------
+SPORT = "womens" if _os.environ.get("NCAA_SPORT", "").strip().lower().startswith("w") else "mens"
+WOMENS = SPORT == "womens"
+ESPN_LEAGUE = "womens-college-basketball" if WOMENS else "mens-college-basketball"
+
 # ---------------------------------------------------------------------------
 # Model mode
 # ---------------------------------------------------------------------------
@@ -68,7 +78,7 @@ SEASON = None
 TORVIK_URL = "https://barttorvik.com/{season}_team_results.csv"   # not used
 ESPN_SCOREBOARD_URL = (
     "https://site.api.espn.com/apis/site/v2/sports/basketball/"
-    "mens-college-basketball/scoreboard"
+    f"{ESPN_LEAGUE}/scoreboard"
 )
 # 50 = all Division I games. Without it ESPN only returns featured games.
 ESPN_GROUP = "50"

@@ -1,21 +1,37 @@
-# Temporary: checks which women's data sources exist. Branch only.
+# Temporary: women's data checks and season backfill. Branch only.
 name: Womens probe
 on:
   push:
     branches: ["claude/fervent-bell-ewjvir"]
-    paths: ["womens_probe.py"]
+    paths: ["womens_probe.py", "womens_backfill.py"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      TZ: America/New_York
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: {python-version: "3.12"}
-      - run: pip install -q requests
-      - run: python womens_probe.py
+      - run: pip install -q requests && python womens_probe.py
+  backfill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        include:
+          - {a: "2025-11-03", b: "2026-01-10", out: "w2026_a"}
+          - {a: "2026-01-11", b: "2026-04-06", out: "w2026_b"}
+          - {a: "2026-11-01", b: "2026-12-21", out: "w2027_a"}
+    env:
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q requests pandas
+      - run: mkdir -p womens/raw && python womens_backfill.py ${{ matrix.a }} ${{ matrix.b }} womens/raw/${{ matrix.out }}.json.gz
+      - run: |
+          git config user.name  "ncaam-model-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add womens/raw && git commit -m "Womens backfill ${{ matrix.out }}"
+          for i in 1 2 3 4 5; do git pull --rebase && git push && break; sleep $((RANDOM % 6 + 2)); done
