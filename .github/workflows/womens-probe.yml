@@ -1,0 +1,21 @@
+# Temporary: checks which women's data sources exist. Branch only.
+name: Womens probe
+on:
+  push:
+    branches: ["claude/fervent-bell-ewjvir"]
+    paths: ["womens_probe.py"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TZ: America/New_York
+      ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.12"}
+      - run: pip install -q requests
+      - run: python womens_probe.py
