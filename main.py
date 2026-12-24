@@ -129,14 +129,17 @@ def keep_logged_picks(results, games):
     return results
 
 
-def next_slate(day: date) -> tuple[date, list]:
-    """The day's games, or the next day that has any (holiday breaks)."""
+def next_slate(day: date, matcher: TeamMatcher) -> tuple[date, list]:
+    """The day's games. When none are between two rated (Division I) teams, as
+    in holiday breaks, use the next day that has one."""
+    first = []
     for i in range(config.NEXT_SLATE_DAYS + 1):
         d = day + timedelta(days=i)
         games = espn.get_games(d)
-        if games:
+        if any(r["t1"] and r["t2"] for r in build_rows(games, matcher)):
             return d, games
-    return day, []
+        first = first if i else games
+    return day, first
 
 
 def run(args) -> int:
@@ -172,8 +175,9 @@ def run(args) -> int:
         note(problem)
 
     games, results, rows = [], pd.DataFrame(), []
+    matcher = TeamMatcher(ratings["team"].tolist())
     if not args.grade_only:
-        day, games = next_slate(day)
+        day, games = next_slate(day, matcher)
         note(f"ESPN: {len(games)} games on {day:%Y-%m-%d}")
     if games:
         if any(espn.is_pregame(g) for g in games):
@@ -189,7 +193,6 @@ def run(args) -> int:
             note(f"{kept} started game(s) shown with their last pregame odds")
         restore_pregame_lines(games, day)
 
-        matcher = TeamMatcher(ratings["team"].tolist())
         entries, msgs = markets.fetch_all()
         for m in msgs:
             note(m)
