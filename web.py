@@ -854,7 +854,7 @@ const slateName = new Date(D.slate + 'T12:00:00').toLocaleDateString('en-US', {w
 if (D.isNext) {
   $('boardTitle').textContent = 'Next games: ' + slateName;
   $('nextNote').hidden = false;
-  $('nextNote').textContent = 'No Division I games today. This is the next slate, ' + D.day + '. Lines and picks can change until tip-off.';
+  $('nextNote').textContent = 'No games between Division I teams today. This is the next slate, ' + D.day + '. Lines and picks can change until tip-off.';
 }
 tile($('todayTiles'), 1, 'High picks', nTier('High'), 'Bet the underdog', 'blue');
 tile($('todayTiles'), 2, 'Medium picks', nTier('Medium'), 'Close to break-even', '');

@@ -86,12 +86,13 @@ def kalshi() -> tuple[list[dict], str]:
 # ----------------------------------------------------------------------- Polymarket
 def polymarket() -> tuple[list[dict], str]:
     sid = str(config.POLYMARKET_SERIES_ID)
-    out = []
-    for offset in range(0, 1000, 200):
+    out, offset = [], 0
+    while offset < 2000:                 # Polymarket sends at most 100 a page
         evs = _get(f"{POLY}/events", {"series_id": sid, "closed": "false", "active": "true",
-                                      "limit": 200, "offset": offset})
+                                      "limit": 100, "offset": offset})
         if not evs:
             break
+        offset += len(evs)
         for ev in evs:
             if str((ev.get("series") or [{}])[0].get("id", sid)) not in (sid, "None"):
                 continue
@@ -110,8 +111,6 @@ def polymarket() -> tuple[list[dict], str]:
                 out.append({"source": "poly", "probs": dict(zip(names, prices)), "when": when,
                             "title": ev.get("title", "")})
                 break
-        if len(evs) < 200:
-            break
     return out, f"Polymarket: {len(out)} open game markets (series {sid})"
 
 
