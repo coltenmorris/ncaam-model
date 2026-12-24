@@ -5,16 +5,13 @@ One row per game (with a line), built up across the day's runs:
     (overall, offense, defense) as of the last run before tip-off,
   * the opening line (first run that saw the game) and the closing line
     (last run before tip-off), with the source book,
-  * the Edge pick, edge, Cover % and confidence at close,
+  * the pick, edge and confidence at close,
   * once the game is final: the score, whether the pick covered the opening
     and closing lines, and closing line value (CLV).
 
-It is meant for testing formula changes later (weights, home court, Cover %
-settings) against real results.
+backtest.py uses it to test rule changes against real results.
 """
 from __future__ import annotations
-
-VERSION = "2026-11-25.1"
 
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -22,7 +19,9 @@ from pathlib import Path
 import pandas as pd
 
 import espn
+from players import DATASET_COLUMNS
 
+GIVE_UP_DAYS = 7
 COLUMNS = [
     "date", "game_id", "start", "away", "home", "neutral", "venue", "ratings_source",
     "t1_rank", "t2_rank", "t1_bpi", "t1_bpi_off", "t1_bpi_def", "t2_bpi", "t2_bpi_off", "t2_bpi_def",
@@ -34,11 +33,7 @@ COLUMNS = [
     "t1_score", "t2_score", "t1_margin", "pick_result_close", "pick_result_open", "clv_pts",
     "model_abs_err", "espn_abs_err", "line_abs_err", "graded_at",
 ]
-try:   # availability, injury and box-score columns filled by players.py
-    from players import DATASET_COLUMNS as _PLAYER_COLUMNS
-    COLUMNS += [c for c in _PLAYER_COLUMNS if c not in COLUMNS]
-except ImportError:
-    pass
+COLUMNS += [c for c in DATASET_COLUMNS if c not in COLUMNS]   # filled by players.py
 
 _SNAPSHOT = {  # dataset column -> results column (refreshed on every pregame run)
     "away": "T1 Team", "home": "T2 Team", "venue": "Venue",
@@ -50,8 +45,8 @@ _SNAPSHOT = {  # dataset column -> results column (refreshed on every pregame ru
     "proj_t1_margin": "Proj T1 Margin", "model_t1_win": "Model T1 Win%", "market_t1_win": "Market T1 Win%",
     "close_t1_line": "_t1_line", "close_source": "Line Source", "close_books": "Books",
     "edge_side": "_edge_side", "edge_pick": "Edge Pick", "edge_pts": "Edge Size",
-    "cover_prob": "Cover %", "confidence": "Confidence",
-    "espn_t1_bpi_now": "T1 ESPN BPI Now", "espn_t2_bpi_now": "T2 ESPN BPI Now",
+    "confidence": "Confidence",
+    "espn_t1_bpi_now": "T1 BPI", "espn_t2_bpi_now": "T2 BPI",
     "espn_proj_t1_margin": "ESPN BPI Proj T1 Margin",
 }
 
@@ -116,7 +111,8 @@ def grade(path: Path, today: date | None = None) -> int:
     df = load(path)
     if df.empty:
         return 0
-    pend = df[df["t1_score"].isna() & (df["date"].astype(str) <= today.isoformat())]
+    oldest = (today - timedelta(days=GIVE_UP_DAYS)).isoformat()   # older ones were postponed
+    pend = df[df["t1_score"].isna() & df["date"].astype(str).between(oldest, today.isoformat())]
     done = 0
     for d in sorted(pend["date"].astype(str).unique()):
         try:
@@ -159,42 +155,13 @@ def grade(path: Path, today: date | None = None) -> int:
     return done
 
 
-def clv_summary(path: Path) -> dict:
-    """How often the Edge pick's opening number beat the closing line."""
+def line_info(path: Path) -> dict:
+    """{game_id: (opening T1 line, closing T1 line, hours the closing line was
+    saved before tip-off)} for the closing-line-value section."""
     df = load(path)
     if df.empty:
         return {}
-    g = df[df["clv_pts"].notna()]
-    if g.empty:
-        return {"games": int(df["t1_score"].notna().sum())}
-    clv = g["clv_pts"].astype(float)
-    moved = clv[clv != 0]
-    return {
-        "games": int(len(g)),
-        "moved": int(len(moved)),
-        "beat": int((moved > 0).sum()),
-        "beat_rate": round(float((moved > 0).mean()), 4) if len(moved) else None,
-        "avg_clv": round(float(clv.mean()), 3),
-    }
-
-
-def accuracy_summary(path: Path) -> dict:
-    """Average miss (points) of each projection on finished games where all
-    three exist: this model, ESPN's current BPI, and the closing line."""
-    df = load(path)
-    if df.empty:
-        return {}
-    g = df.dropna(subset=["model_abs_err", "espn_abs_err"])
-    if g.empty:
-        return {"games": 0}
-    out = {"games": int(len(g)), "model_mae": round(float(g["model_abs_err"].astype(float).mean()), 2),
-           "espn_mae": round(float(g["espn_abs_err"].astype(float).mean()), 2)}
-    gl = g.dropna(subset=["line_abs_err"])
-    if len(gl):
-        out["line_mae"] = round(float(gl["line_abs_err"].astype(float).mean()), 2)
-    recent = g[g["date"].astype(str) >= (date.today() - timedelta(days=7)).isoformat()]
-    if len(recent):
-        out["recent_games"] = int(len(recent))
-        out["recent_model_mae"] = round(float(recent["model_abs_err"].astype(float).mean()), 2)
-        out["recent_espn_mae"] = round(float(recent["espn_abs_err"].astype(float).mean()), 2)
-    return out
+    tip = pd.to_datetime(df["start"], utc=True, errors="coerce").dt.tz_convert("America/New_York").dt.tz_localize(None)
+    hours = (tip - pd.to_datetime(df["close_at"], errors="coerce")).dt.total_seconds() / 3600
+    return {str(g): (_v(o), _v(c), _v(h)) for g, o, c, h in
+            zip(df["game_id"], df["open_t1_line"], df["close_t1_line"], hours)}

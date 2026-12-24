@@ -18,17 +18,15 @@ High / Medium cutoffs were the 75th / 50th percentiles there.
 """
 from __future__ import annotations
 
-VERSION = "2026-11-25.1"
-
 from bisect import bisect_left
 
 import config
 
 MIN_GAMES = 4
-ORB_MEAN = float(getattr(config, "POSS_ORB_MEAN", -0.03647))
-ORB_SD = float(getattr(config, "POSS_ORB_SD", 0.08054))
-TOV_MEAN = float(getattr(config, "POSS_TOV_MEAN", -0.01749))
-TOV_SD = float(getattr(config, "POSS_TOV_SD", 0.04677))
+ORB_MEAN = config.POSS_ORB_MEAN
+ORB_SD = config.POSS_ORB_SD
+TOV_MEAN = config.POSS_TOV_MEAN
+TOV_SD = config.POSS_TOV_SD
 _NEED = ("fgm", "fga", "tpm", "tpa", "fta", "oreb", "reb", "tov", "poss")
 
 

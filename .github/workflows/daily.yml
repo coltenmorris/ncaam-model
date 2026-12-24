@@ -1,13 +1,17 @@
-# Runs the NCAAM model on GitHub's servers every day and publishes the
-# dashboard to GitHub Pages. 15:07 UTC = 10:07 AM Eastern, 22:07 UTC = 5:07 PM
-# Eastern in winter. It finds main.py wherever it sits in the repo.
+# Runs the model, saves its data to the repo, and publishes the site.
+# Times are UTC. GitHub often starts scheduled runs late, so there are several
+# through the day: the last run before a game tips off sets its closing line.
 name: Daily NCAAM update
 
 on:
   schedule:
-    - cron: "7 15 * * *"
-    - cron: "7 22 * * *"
-    - cron: "37 6 * * *"     # 1:37 AM Eastern: grades the night's games
+    - cron: "37 6 * * *"      # 1:37 AM Eastern (winter): grade the night's games
+    - cron: "23 14 * * *"     # 9:23 AM
+    - cron: "23 17 * * *"     # 12:23 PM
+    - cron: "23 20 * * *"     # 3:23 PM
+    - cron: "23 22 * * *"     # 5:23 PM
+    - cron: "43 23 * * *"     # 6:43 PM
+    - cron: "43 1 * * *"      # 8:43 PM
   workflow_dispatch:
     inputs:
       date:
@@ -30,64 +34,69 @@ jobs:
     timeout-minutes: 20
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     env:
       TZ: America/New_York
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-      CBBD_API_KEY: ${{ secrets.CBBD_API_KEY }}
+      RUN_DATE: ${{ github.event.inputs.date || 'today' }}
     steps:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-
-      - name: Find the project files
-        run: |
-          echo "Files in the repo:"
-          git ls-files
-          MAIN=$(git ls-files | grep -E '(^|/)main\.py$' | head -1)
-          if [ -z "$MAIN" ]; then
-            echo "::error::main.py is not in the repo. Upload it, then run again."
-            exit 1
-          fi
-          PROJ=$(dirname "$MAIN")
-          echo "PROJ=$PROJ" >> "$GITHUB_ENV"
-          echo "Project folder: $PROJ"
-          for f in config.py espn.py markets.py model.py names.py odds_api.py report.py torvik.py tracker.py web.py; do
-            [ -f "$PROJ/$f" ] || { echo "::error::$f is missing next to main.py. Upload it, then run again."; MISSING=1; }
-          done
-          [ -z "$MISSING" ] || exit 1
+          cache: pip
 
       - name: Install requirements
-        run: pip install requests pandas openpyxl
+        run: pip install -r requirements.txt
 
       - name: Run the model
-        working-directory: ${{ env.PROJ }}
-        run: python main.py --date "${{ github.event.inputs.date || 'today' }}"
+        run: python main.py --date "$RUN_DATE"
 
-      - name: Save results to the repository
-        working-directory: ${{ env.PROJ }}
+      - name: Save data to the repository
         run: |
           git config user.name  "ncaam-model-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A data docs
+          git add -A data
           if git diff --cached --quiet; then
             echo "Nothing changed."
           else
             git commit -m "Daily update $(date +'%Y-%m-%d %H:%M %Z')"
             for i in 1 2 3; do
-              git pull --rebase --autostash && git push && break
+              git pull --rebase --autostash && git push && exit 0
               sleep 10
             done
+            echo "::error::Could not save the data to the repository."
+            exit 1
           fi
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: ${{ env.PROJ }}/docs
+          path: docs
 
-      - name: Publish the web page
+      - name: Publish the site
         id: deploy
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+
+      # GitHub sometimes can't find the upload. Wait, upload again, retry.
+      - name: Wait before retrying
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+
+      - name: Upload the site again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: github-pages-retry
+          path: docs
+
+      - name: Publish the site (retry)
+        id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-retry

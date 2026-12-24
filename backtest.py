@@ -1,25 +1,16 @@
-"""Backtest the current rules against every game in data/model_dataset.csv.
+"""Re-score every game in data/model_dataset.csv with today's rules.
 
-Each game is re-scored with today's settings (config.py):
-  * projected margin = ESPN current BPI (away - home) - home court, or the
-    locally stored ratings' projection when ESPN's is missing,
-  * Edge = projected margin + closing line,
-  * possession edge (profiles.py) and missing regulars (players.py) from the
-    box-score log, using only games before that date,
-  * pick side and tier from model.pick_and_tier (High / Medium / Low),
-  * graded against the closing line with the final score.
+    python backtest.py                     record for every tier
+    python backtest.py --rebuild-history   use the re-scored pick for games
+                                           logged before the current rules
 
-Run it by hand:   python backtest.py
-It prints the record for every tier, and PASS when High-confidence picks win
-at least config.BACKTEST_TARGET (52%) of graded bets. The daily run calls
-run() too, and the Portfolio tab is built from its picks.
-
-Note: the possession-edge cutoffs were set on games before 2026-12-01 and
-checked on 2026-12-01 to 12-17. Games after 2026-12-17 are a fresh test.
+Each game uses ESPN's BPI and the closing line saved before tip-off, and only
+box scores from earlier dates. Games through config.RULES_SET_ON were used to
+choose and check the rules, so their record is flattering; the games after it
+are the fair test. Use this to try rule changes. The site itself shows the
+picks as they were logged (data/pick_history.csv).
 """
 from __future__ import annotations
-
-VERSION = "2026-11-25.1"
 
 import sys
 from pathlib import Path
@@ -33,7 +24,6 @@ import config  # noqa: E402
 import model  # noqa: E402
 
 DATASET = ROOT / "data" / "model_dataset.csv"
-RULES_SET_ON = "2026-12-17"   # current tiers set using games through this date
 TIERS = ("High", "Medium", "Low")
 
 
@@ -98,7 +88,7 @@ def score(df: pd.DataFrame, log: dict | None = None) -> list[dict]:
             "date": str(r["date"]), "start": r.get("start"), "game_id": str(r["game_id"]),
             "away": r["away"], "home": r["home"], "side": side,
             "team": r["away"] if side == "T1" else r["home"], "line": pick_line,
-            "edge": round(pick_edge, 2), "cover": model.tier_rate(tier), "conf": tier, "proj_source": src,
+            "edge": round(pick_edge, 2), "conf": tier, "proj_source": src,
             "poss_edge": None if pe is None else round(pe, 3),
             "result": result, "s1": s1, "s2": s2,
             "out_pick": _num(r.get("t1_regulars_out" if side == "T1" else "t2_regulars_out")),
@@ -131,30 +121,22 @@ def run(path: Path = DATASET) -> dict:
     bets = score(df, log)
     tiers = {t: _summary([b for b in bets if b["conf"] == t]) for t in TIERS}
     tiers["Overall"] = _summary(bets)
-    after = [b for b in bets if b["date"] > RULES_SET_ON and b["conf"] == "High"]
+    after = [b for b in bets if b["date"] > config.RULES_SET_ON and b["conf"] == "High"]
     known = [b for b in bets if b["conf"] == "High" and b["out_pick"] is not None and b["out_opp"] is not None]
     availability = {
         "No regulars out": _summary([b for b in known if not b["out_pick"] and not b["out_opp"]]),
         "Picked team missing a regular": _summary([b for b in known if b["out_pick"]]),
         "Opponent missing a regular": _summary([b for b in known if b["out_opp"] and not b["out_pick"]]),
     }
-    target = float(getattr(config, "BACKTEST_TARGET", 0.52))
-    hi = tiers["High"]
     return {
         "games": sum(b["result"] is not None for b in bets),
         "tiers": tiers,
         "high_after_rules": _summary(after),
         "availability": availability,
-        "rules_set_on": RULES_SET_ON,
-        "target": target,
-        "passed": hi["rate"] is not None and hi["rate"] >= target,
         "bets": bets,
     }
 
 
-# Edge picks logged before the new rules went live (the 2026-11-26 03:54 ET
-# merge) came from the old model. rebuild_history() swaps them for the
-# backtest picks so the History and Success Rate tabs match the backtest.
 OLD_MODEL_BEFORE = "2026-12-18 01:15"   # Eastern; picks logged before this used older rules
 
 
@@ -188,7 +170,7 @@ def rebuild_history(history: Path, dataset: Path = DATASET, before: str = OLD_MO
             "date": b["date"], "start": b["start"], "game_id": gid, "pick_type": "Edge",
             "t1": b["away"], "t2": b["home"], "pick_team": b["team"], "pick_side": b["side"],
             "pick_line": b["line"], "line_source": f"Backtest: closing line ({src.get(gid) or 'consensus'})",
-            "confidence": b["conf"], "edge": b["edge"], "cover_prob": b["cover"],
+            "confidence": b["conf"], "edge": b["edge"],
             "result": b["result"], "t1_score": b["s1"], "t2_score": b["s2"],
             "logged_at": "backtest", "graded_on": now if b["result"] else None, "confidence_logged": b["conf"],
         })
@@ -219,9 +201,9 @@ def main() -> int:
               f"({r['dropped_games']} games had no backtest pick; originals in pick_history_old_model_edge.csv)\n")
     bt = run()
     print(f"Backtest of {bt['games']} graded games in {DATASET.name} (closing lines, -110)")
-    print(f"Rules: High = underdog with a top-25% possession edge (> {model.HIGH_POSS_EDGE:.2f}), not missing a regular;")
-    print(f"       Medium = ESPN also likes the underdog, edge under {model.MEDIUM_EDGE_MAX:g}, possession edge"
-          f" above median (> {model.MEDIUM_POSS_EDGE:.2f}), not missing a regular; Low = everything else\n")
+    print(f"Rules: High = underdog with a top-25% possession edge (> {config.HIGH_POSS_EDGE:.2f}), not missing a regular;")
+    print(f"       Medium = ESPN also likes the underdog, edge under {config.MEDIUM_EDGE_MAX:g}, possession edge"
+          f" above median (> {config.MEDIUM_POSS_EDGE:.2f}), not missing a regular; Low = everything else\n")
     print(f"{'Tier':8s} {'Record':>12s} {'Win %':>7s} {'Units':>8s}")
     for t in ("High", "Medium", "Low", "Overall"):
         s = bt["tiers"][t]
@@ -230,7 +212,7 @@ def main() -> int:
     print(f"\nHigh, split in half by date: {_halves(bt['bets'], 'High')}")
     a = bt["high_after_rules"]
     if a["w"] + a["l"]:
-        print(f"High since the rules were set ({bt['rules_set_on']}): {a['w']}-{a['l']} ({a['rate']:.1%})")
+        print(f"High since the rules were set ({config.RULES_SET_ON}): {a['w']}-{a['l']} ({a['rate']:.1%})")
     av = bt["availability"]
     if any(v["w"] + v["l"] for v in av.values()):
         print("\nHigh picks by player availability (regulars who sat out the team's last game):")
@@ -239,8 +221,7 @@ def main() -> int:
             print(f"  {k:32s} {v['w']:>4d}-{v['l']:<4d} {rate:>7s} {v['units']:>+7.1f}")
     else:
         print("\nPlayer availability: not logged yet (players.py fills it in on the next daily runs).")
-    print(f"\nTarget: High picks win {bt['target']:.0%}+ -> {'PASS' if bt['passed'] else 'BELOW TARGET'}")
-    return 0 if bt["passed"] else 1
+    return 0
 
 
 if __name__ == "__main__":

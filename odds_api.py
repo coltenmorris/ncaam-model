@@ -6,8 +6,6 @@ book, so this program uses about 2 requests per run (spreads + moneylines).
 
 from __future__ import annotations
 
-VERSION = "2026-11-25.1"
-
 import os
 import statistics
 from collections import Counter
@@ -23,7 +21,7 @@ URL = "https://api.the-odds-api.com/v4/sports/basketball_ncaab/odds"
 
 
 def api_key(root: Path) -> str:
-    k = (config.ODDS_API_KEY or "").strip() or os.environ.get("ODDS_API_KEY", "").strip()
+    k = os.environ.get("ODDS_API_KEY", "").strip()
     f = root / "data" / "odds_api_key.txt"
     if not k and f.exists():
         k = f.read_text(encoding="utf-8").strip()
@@ -160,16 +158,16 @@ BOOK_PRIORITY = [
 
 def book_tag(name: str) -> str:
     n = (name or "").lower()
-    for key, _, tag in BOOK_PRIORITY:
-        if key in n:
+    for word, _, tag in BOOK_PRIORITY:
+        if word in n:
             return tag
     return (name or "?")[:4].upper()
 
 
 def _rank(name: str) -> int:
     n = (name or "").lower()
-    for i, (key, _, _) in enumerate(BOOK_PRIORITY):
-        if key in n:
+    for i, (word, _, _) in enumerate(BOOK_PRIORITY):
+        if word in n:
             return i
     return len(BOOK_PRIORITY)
 

@@ -18,12 +18,9 @@
 3. ESPN's injury list for upcoming games, when ESPN posts one (college
    coverage is patchy, so empty does not mean healthy).
 
-Nothing here changes the picks yet. Once enough games are logged,
-backtest.py shows whether skipping games with players out helps.
+An underdog missing a regular is never a High or Medium pick (config.py).
 """
 from __future__ import annotations
-
-VERSION = "2026-11-25.1"
 
 import json
 from datetime import date, timedelta
@@ -35,10 +32,11 @@ import requests
 import config
 import espn
 
-REGULAR_MINUTES = float(getattr(config, "REGULAR_MINUTES", 20.0))
+REGULAR_MINUTES = config.REGULAR_MINUTES
 MIN_TEAM_GAMES = 3                     # fewer games than this = availability unknown
 LONG_TERM_GAMES = 6                    # missed this many in a row = season-long absence
-MAX_SUMMARIES = int(getattr(config, "PLAYER_BOX_SCORES_PER_RUN", 400))
+MAX_SUMMARIES = config.PLAYER_BOX_SCORES_PER_RUN
+GIVE_UP_DAYS = 3                       # a game still not final after this was postponed
 MAX_INJURY_LOOKUPS = 120
 
 BOX_STATS = ("fgm", "fga", "tpm", "tpa", "ftm", "fta", "oreb", "reb", "ast", "tov", "poss")
@@ -198,7 +196,7 @@ def parse_injuries(js: dict) -> dict:
 def update_log(data_dir: Path, season: int, today: date | None = None) -> tuple[dict, str]:
     today = today or date.today()
     st = load_log(data_dir, season)
-    start = date.fromisoformat(getattr(config, "SEASON_START", f"{season - 1}-11-01"))
+    start = date.fromisoformat(f"{season - 1}-11-01")
     left, added, failed = MAX_SUMMARIES, 0, 0
     d = start
     while d < today + timedelta(days=1) and left > 0:
@@ -217,7 +215,7 @@ def update_log(data_dir: Path, season: int, today: date | None = None) -> tuple[
             if gid in st["games"]:
                 continue
             if not g["completed"]:
-                complete = False
+                complete = complete and (today - d).days > GIVE_UP_DAYS
                 continue
             if left <= 0:
                 complete = False
@@ -329,6 +327,16 @@ def pregame_injuries(games: list) -> dict:
     return out
 
 
+def _same(old, new) -> bool:
+    """True when the saved value already equals the new one (3.0 == "3")."""
+    if old is None or (not isinstance(old, str) and pd.isna(old)):
+        return new == ""
+    try:
+        return abs(float(old) - float(new)) < 1e-9
+    except (TypeError, ValueError):
+        return str(old) == str(new)
+
+
 def fill_dataset(path: Path, st: dict, games: list | None = None, injuries: dict | None = None) -> int:
     """Add availability (as of each game's date) and final box scores to
     data/model_dataset.csv. Returns how many rows changed."""
@@ -381,9 +389,7 @@ def fill_dataset(path: Path, st: dict, games: list | None = None, injuries: dict
             row["dog_poss_edge"] = None if pe is None else round(pe, 4)
         for k, v in row.items():
             old = r.get(k)
-            if v is None or (not isinstance(old, str) and pd.notna(old) and str(old) == str(v)):
-                continue
-            if isinstance(old, str) and old == str(v):
+            if v is None or _same(old, v):
                 continue
             df.at[i, k] = v
             changed += 1
@@ -421,4 +427,4 @@ def run(data_dir: Path, dataset: Path, season: int, games: list | None = None, s
     inj = pregame_injuries(games) if games else {}
     n = fill_dataset(dataset, st, games, inj)
     posted = sum(1 for v in inj.values() if any(v.values()))
-    return f"{log_msg}; availability filled ({n} values); ESPN injury lists on {posted} of {len(inj)} upcoming games"
+    return f"{log_msg + '; ' if log_msg else ''}{n} dataset values updated; ESPN injury lists on {posted} of {len(inj)} upcoming games"

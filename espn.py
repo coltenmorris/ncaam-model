@@ -1,14 +1,10 @@
-"""Pull the daily schedule, betting lines, and final scores from ESPN.
-
-Replaces pasting the ESPN schedule page into the "ESPN Game Schedule" sheet.
-"""
+"""The daily schedule, betting lines and final scores from ESPN."""
 
 from __future__ import annotations
 
-VERSION = "2026-11-25.1"
-
 import re
 from datetime import date, datetime
+from functools import lru_cache
 
 import requests
 
@@ -17,10 +13,11 @@ import config
 _LINE_RE = re.compile(r"^\s*([A-Za-z0-9&.'\-]+)\s+([+-]?\d+(?:\.\d+)?)\s*$")
 
 
+@lru_cache(maxsize=None)   # grading, box scores and the schedule share one download per run
 def fetch_scoreboard(day: date) -> dict:
     params = {"dates": day.strftime("%Y%m%d"), "groups": config.ESPN_GROUP, "limit": 500}
     resp = requests.get(
-        config.ESPN_SCOREBOARD_URL,
+        f"{config.ESPN_SITE}/scoreboard",
         params=params,
         headers={"User-Agent": config.USER_AGENT},
         timeout=config.HTTP_TIMEOUT,
@@ -196,8 +193,7 @@ def get_games(day: date) -> list[dict]:
     return parse_games(fetch_scoreboard(day))
 
 
-SUMMARY_URL = ("https://site.api.espn.com/apis/site/v2/sports/basketball/"
-               "mens-college-basketball/summary")
+SUMMARY_URL = f"{config.ESPN_SITE}/summary"
 
 
 def get_game_result(game_id: str) -> dict | None:
