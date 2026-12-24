@@ -6,8 +6,6 @@ with a little plain JavaScript, so it works on GitHub Pages and on a phone.
 
 from __future__ import annotations
 
-VERSION = "2026-11-25.1"
-
 import json
 import math
 from datetime import date, datetime
@@ -18,17 +16,11 @@ import pandas as pd
 import config
 
 TODAY_COLS = [
-    ("Time", "Time"), ("T1 Team", "Away"), ("T2 Team", "Home"), ("Line", "Line"),
+    ("game_id", "gid"), ("Time", "Time"), ("T1 Team", "Away"), ("T2 Team", "Home"), ("Line", "Line"),
     ("Books", "Books"), ("Best T1", "Best away"), ("Best T2", "Best home"),
-    ("Proj T1 Margin", "Proj away margin"), ("Edge Pick", "Edge pick"), ("Edge Size", "Edge"), ("Poss Edge", "Poss. edge"), ("Cover %", "Cover %"),
-    ("Model T1 Win%", "Model away win"), ("Market T1 Win%", "Market away win"),
-    ("Confidence", "Conf."), ("Model Pick", "Model pick"),
-    ("Line Source", "Line source"), ("Line Tag", "Line tag"), ("_start", "Start"),
-]
-HIST_COLS = [
-    ("date", "Date"), ("pick_type", "Type"), ("t1", "Away"), ("t2", "Home"), ("pick_team", "Pick"),
-    ("pick_line", "Line"), ("edge", "Edge"), ("confidence", "Conf."), ("t1_score", "Away pts"),
-    ("t2_score", "Home pts"), ("result", "Result"),
+    ("Proj T1 Margin", "Proj away margin"), ("Edge Pick", "Edge pick"), ("Edge Size", "Edge"),
+    ("Poss Edge", "Poss. edge"), ("Model T1 Win%", "Model away win"), ("Market T1 Win%", "Market away win"),
+    ("Confidence", "Conf."), ("Line Source", "Line source"), ("Line Tag", "Line tag"), ("_start", "Start"),
 ]
 
 
@@ -127,7 +119,7 @@ def odds_compare(games: list[dict], rows: list[dict]) -> list[dict]:
                 n_better += 1
             others.append(row)
         t1, t2 = names.get(g["game_id"], (g["away"]["location"], g["home"]["location"]))
-        out.append({"time": g.get("time", ""), "away": t1, "home": t2,
+        out.append({"gid": g["game_id"], "time": g.get("time", ""), "away": t1, "home": t2,
                     "closed": bool(g.get("closing_snapshot")) or not g.get("_pregame", True),
                     "closedAt": g.get("closing_snapshot") if isinstance(g.get("closing_snapshot"), str) else "",
                     "awayAbbr": g["away"]["abbr"], "homeAbbr": g["home"]["abbr"],
@@ -135,118 +127,51 @@ def odds_compare(games: list[dict], rows: list[dict]) -> list[dict]:
     return out
 
 
-def power_table(ratings: pd.DataFrame, data_dir: Path | None) -> pd.DataFrame:
-    df = ratings.copy()
-    df = df.sort_values("net_rtg", ascending=False).reset_index(drop=True)
-    df["Rk"] = range(1, len(df) + 1)
-    change = [None] * len(df)
-    if data_dir is not None:
-        files = sorted(Path(data_dir).glob("ratings_*_*.csv"))
-        today = date.today().isoformat()
-        past = [f for f in files if f.stem.split("_")[-1] < today]
-        week_ago = (pd.Timestamp(today) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")
-        pick = [f for f in past if f.stem.split("_")[-1] <= week_ago]
-        ref = pick[-1] if pick else (past[0] if past else None)
-        df.attrs["ref"] = ref.stem.split("_")[-1] if ref is not None else ""
-        df.attrs["files"] = len(files)
-        if ref is not None:
-            try:
-                old = pd.read_csv(ref).sort_values("net_rtg", ascending=False).reset_index(drop=True)
-                old_rk = {t: i + 1 for i, t in enumerate(old["team"])}
-                change = [old_rk[t] - r if t in old_rk else None for t, r in zip(df["team"], df["Rk"])]
-            except Exception:
-                pass
-    df["Change"] = change
+def power_table(ratings: pd.DataFrame, before: pd.DataFrame | None) -> pd.DataFrame:
+    """Power rankings, with places moved since `before` (a week ago)."""
+    old = {} if before is None else dict(zip(before["team"], before["rank"]))
     out = pd.DataFrame({
-        "Rk": df["Rk"], "Team": df["team"], "Conf": df["conf"], "Record": df["record"],
-        "Net": df["net_rtg"], "Adj O": df["adj_o"], "O Rk": df["adj_o_rank"],
-        "Adj D": df["adj_d"], "D Rk": df["adj_d_rank"], "Tempo": df["adj_t"], "Tempo Rk": df["adj_t_rank"],
-        "Change": df["Change"],
-        "ESPN Rk": pd.to_numeric(df.get("espn_bpi_rank_now"), errors="coerce") if "espn_bpi_rank_now" in df else None,
+        "Rk": ratings["rank"], "Team": ratings["team"], "Conf": ratings["conf"], "Record": ratings["record"],
+        "Net": ratings["net_rtg"].round(1), "Adj O": ratings["adj_o"].round(1), "O Rk": ratings["adj_o_rank"],
+        "Adj D": ratings["adj_d"].round(1), "D Rk": ratings["adj_d_rank"],
+        "Tempo": ratings["adj_t"].round(1), "Tempo Rk": ratings["adj_t_rank"],
+        "Change": [old[t] - r if t in old else None for t, r in zip(ratings["team"], ratings["rank"])],
     })
-    if out["ESPN Rk"].notna().any():
-        out["vs ESPN"] = out["ESPN Rk"] - out["Rk"]
-    else:
-        out = out.drop(columns=["ESPN Rk"])
-    out.attrs.update(df.attrs)
+    espn = pd.to_numeric(ratings["bpi_rank"], errors="coerce")
+    if espn.notna().any():
+        out["ESPN Rk"], out["vs ESPN"] = espn, espn - out["Rk"]
     return out
 
 
-def espn_compare(power: pd.DataFrame, data_dir) -> dict:
-    """How closely the learned ratings agree with ESPN's current BPI today,
-    plus how accurately each has projected finished games."""
-    out = {}
-    if power is not None and "ESPN Rk" in power:
-        m = power.dropna(subset=["ESPN Rk"])
-        if len(m) > 10:
-            out["n"] = int(len(m))
-            out["corr"] = round(float(m[["Rk", "ESPN Rk"]].corr(method="spearman").iloc[0, 1]), 3)
-            out["mad"] = round(float((m["ESPN Rk"] - m["Rk"]).abs().mean()), 1)
-            d = m.assign(diff=m["ESPN Rk"] - m["Rk"])
-            pick = lambda x: [{"team": r["Team"], "rk": int(r["Rk"]), "espn": int(r["ESPN Rk"])} for _, r in x.iterrows()]
-            out["higher"] = pick(d.sort_values("diff", ascending=False).head(5))
-            out["lower"] = pick(d.sort_values("diff").head(5))
-    try:
-        import gamelog
-        out["acc"] = gamelog.accuracy_summary(Path(data_dir) / "model_dataset.csv") if data_dir else {}
-    except Exception:
-        out["acc"] = {}
-    return _sanitize(out)
-
-
-def _market_eval(data_dir):
-    try:
-        import tracker
-        return tracker.market_check(Path(data_dir) / "pick_history.csv") if data_dir else {}
-    except Exception:
+def espn_compare(power: pd.DataFrame) -> dict:
+    """How closely the model's own ratings agree with ESPN's current BPI."""
+    m = power.dropna(subset=["ESPN Rk"]) if "ESPN Rk" in power else power.iloc[:0]
+    if len(m) < 10:
         return {}
+    pick = lambda x: [{"team": r["Team"], "rk": r["Rk"], "espn": r["ESPN Rk"]} for _, r in x.iterrows()]
+    d = m.sort_values("vs ESPN")
+    return _sanitize({"n": len(m), "corr": float(m["Rk"].corr(m["ESPN Rk"])), "mad": float(m["vs ESPN"].abs().mean()),
+                      "higher": pick(d.iloc[::-1].head(5)), "lower": pick(d.head(5))})
 
 
-def _clv(data_dir):
-    try:
-        import gamelog
-        return gamelog.clv_summary(Path(data_dir) / "model_dataset.csv") if data_dir else {}
-    except Exception:
-        return {}
+PICK_COLS = ["date", "gid", "away", "home", "team", "line", "edge", "conf", "result", "s1", "s2", "clv", "hours"]
 
 
-def portfolio(history: pd.DataFrame, backtest: dict | None = None) -> dict:
-    """Flat bets at -110 (default $100 per pick). Built from the backtest:
-    every game in the research dataset, re-scored with the current rules, so
-    the High / Medium / Low tiers always match today's definitions. Falls back
-    to the logged Edge picks if the backtest isn't available."""
-    stake = float(getattr(config, "PORTFOLIO_STAKE", 100))
-    price = float(getattr(config, "PORTFOLIO_PRICE", -110))
-    win = stake * (100 / -price if price < 0 else price / 100)
-
-    def pl(res):
-        return None if res is None else (win if res == "W" else -stake if res == "L" else 0.0)
-
-    bets, source = [], "logged"
-    if backtest and backtest.get("bets"):
-        source = "backtest"
-        for b in backtest["bets"]:
-            bets.append(_sanitize({
-                "date": b["date"], "away": b["away"], "home": b["home"], "team": b["team"],
-                "line": b["line"], "edge": b["edge"], "cover": b["cover"], "conf": b["conf"],
-                "result": b["result"], "pl": pl(b["result"]), "s1": b["s1"], "s2": b["s2"],
-            }))
-    elif history is not None and not history.empty:
-        h = history[(history["pick_type"] == "Edge") & (history["result"] != "NR")].copy()
-        h = h.sort_values(["date", "start"], na_position="last")
-        for _, r in h.iterrows():
-            res = r.get("result")
-            res = res if res in ("W", "L", "P") else None
-            bets.append(_sanitize({
-                "date": r["date"], "away": r["t1"], "home": r["t2"], "team": r["pick_team"],
-                "line": r.get("pick_line"), "edge": r.get("edge"), "cover": r.get("cover_prob"),
-                "conf": r.get("confidence") or "Low", "result": res, "pl": pl(res),
-                "s1": r.get("t1_score"), "s2": r.get("t2_score"),
-            }))
-    out = {"stake": stake, "price": price, "win": round(win, 2), "bets": bets, "source": source}
-    if backtest:
-        out["target"] = backtest.get("target")
-        out["rulesSetOn"] = backtest.get("rules_set_on")
+def pick_rows(history: pd.DataFrame, lines: dict) -> list[list]:
+    """Every logged pick, oldest first. The Results and History tabs both use
+    it. clv = points the opening number beat the closing line by (+ is good);
+    hours = how long before tip-off the last line was saved."""
+    out = []
+    h = history[history["result"] != "NR"].sort_values(["date", "start"], na_position="last")
+    for _, r in h.iterrows():
+        opn, close, hours = lines.get(str(r["game_id"]), (None, None, None))
+        clv = None
+        if opn is not None and close is not None:
+            clv = round((float(opn) - float(close)) * (1 if r["pick_side"] == "T1" else -1), 1)
+        out.append([_clean(v) for v in (
+            r["date"], str(r["game_id"]), r["t1"], r["t2"], r["pick_team"], r["pick_line"], r["edge"],
+            r["confidence"] or "Low", r["result"], r["t1_score"], r["t2_score"], clv,
+            None if hours is None else round(float(hours), 1))])
     return out
 
 
@@ -264,35 +189,30 @@ def live_picks(results: pd.DataFrame, history: pd.DataFrame | None = None) -> di
             out[str(r["game_id"])] = _sanitize({
                 "side": "away" if side == "T1" else "home",
                 "team": r["T1 Team"] if side == "T1" else r["T2 Team"],
-                "line": line, "edge": r.get("Edge Size"), "cover": r.get("Cover %"),
-                "conf": r.get("Confidence"), "model": str(r.get("Model Pick") or "").replace(" covers", ""),
+                "line": line, "conf": r.get("Confidence"),
             })
     if history is not None and not history.empty:
         cutoff = (pd.Timestamp.today().normalize() - pd.Timedelta(days=2)).strftime("%Y-%m-%d")
-        h = history[(history["pick_type"] == "Edge") & (history["date"] >= cutoff)]
+        h = history[history["date"] >= cutoff]
         for _, r in h.iterrows():
             line = r.get("pick_line")
             if line is None or pd.isna(line) or r.get("pick_side") not in ("T1", "T2"):
                 continue
             out[str(r["game_id"])] = _sanitize({
                 "side": "away" if r["pick_side"] == "T1" else "home", "team": r["pick_team"],
-                "line": float(line), "edge": r.get("edge"), "cover": r.get("cover_prob"),
-                "conf": r.get("confidence"), "logged": True,
+                "line": float(line), "conf": r.get("confidence"),
             })
     return out
 
 
-def conf_key() -> list[dict]:
-    r = getattr(config, "TIER_RATES", {})
-    f = lambda t: f" Backtest: {r[t]:.1%} covered." if t in r else ""
-    return [
-        {"tier": "High", "range": "Underdog, top-25% possession edge, no regular missing",
-         "text": "The underdog should win the rebounding and turnover battle against this favorite. The bet." + f("High")},
-        {"tier": "Medium", "range": "Underdog ESPN also likes, possession edge above median",
-         "text": "A smaller possession edge plus ESPN's projection. Close to break-even (52.4% at -110)." + f("Medium")},
-        {"tier": "Low", "range": "Everything else",
-         "text": "No possession edge, a missing regular, or a favorite. Not a bet; the ESPN side is shown for reference." + f("Low")},
-    ]
+CONF_KEY = [
+    {"tier": "High", "range": "The bet",
+     "text": "An underdog with a top-25% possession edge that isn't missing a regular. It should win the rebounding and turnover battle."},
+    {"tier": "Medium", "range": "Close to break-even",
+     "text": "An underdog ESPN also likes by under 6 points, with an above-average possession edge and no regular missing."},
+    {"tier": "Low", "range": "Not a bet",
+     "text": "Everything else. The side ESPN's projection likes is shown for reference."},
+]
 
 
 def tips() -> dict:
@@ -302,22 +222,20 @@ def tips() -> dict:
     return {
         "today": {
             "Time": "Scheduled tip-off, Eastern time.",
-            "Matchup": "Away team @ home team. Away is T1 in the original spreadsheet; the win % and margin columns are from the away team's side.",
-            "Away": "Away team (T1 in the original spreadsheet). Win % and margin columns are from this team's side.",
-            "Home": "Home team (T2). On a neutral court no home-court points are applied.",
+            "Matchup": "Away team @ home team. The win % and margin columns are from the away team's side.",
+            "Away": "Away team. Win % and margin columns are from this team's side.",
+            "Home": "Home team. On a neutral court no home-court points are applied.",
             "Line": f"The spread the model compares against: {line_src}. If DraftKings has no line for a game, the next biggest book is used and a small tag shows which (FD = FanDuel, MGM = BetMGM, CZR = Caesars). PRE = pregame line: the game has started, so the line saved before tip-off is shown instead of live odds.",
             "Books": "How many sportsbooks posted a spread for this game (The Odds API).",
             "Best away": "The most points available on the away team at any single book. Higher is better for an away bet.",
             "Best home": "The most points available on the home team at any single book. Higher is better for a home bet.",
-            "Proj away margin": f"Points the model expects the away team to win (+) or lose (-) by: ESPN's current BPI (away - home), minus {hca:g} for home court. If ESPN's current BPI is missing for a team, the locally saved ratings are used instead.",
+            "Proj away margin": f"Points the model expects the away team to win (+) or lose (-) by: ESPN's current BPI (away - home), minus {hca:g} for home court.",
             "Edge pick": "The bet for this game. High and Medium picks are always the underdog; Low shows the side ESPN's projection likes, for reference.",
-            "Poss. edge": "The underdog's expected edge in offensive rebounding plus turnovers against this opponent, in standard units, from each team's offense and defense this season (adjusted for schedule). Above " + f"{getattr(config, 'HIGH_POSS_EDGE', 0.8957):.2f}" + " is the top 25% (High). Blank = a team has played fewer than 4 games.",
-            "Edge": "How many points ESPN's projection is better than the line for the pick (negative = ESPN likes the other side; High picks can still be on the underdog then).",
+            "Poss. edge": "The underdog's expected edge in offensive rebounding plus turnovers against this opponent, in standard units, from each team's offense and defense this season (adjusted for schedule). Above " + f"{config.HIGH_POSS_EDGE:.2f}" + " is the top 25% (High). Blank = a team has played fewer than 4 games.",
+            "Edge": "How many points ESPN's projection is better than the line for this pick. Negative = ESPN likes the other side; a High pick can still be the underdog. A bigger edge has not meant a better pick.",
             "Model away win": f"Model's chance the away team wins outright (spread ignored). Normal distribution of the projected margin with a standard deviation of {config.MARGIN_STDEV:g} points.",
             "Market away win": "The market's chance the away team wins outright: average of Kalshi and Polymarket prices, or the sportsbooks' moneylines with the bookmaker's cut removed if neither lists the game.",
-            "Cover %": "How often picks in this tier have covered the spread in the backtest. Break-even at -110 is 52.4%.",
-            "Conf.": "High = underdog with a top-25% possession edge (it should win the offensive rebounding and turnover battle) and no regular missing. Medium = underdog ESPN also likes, with a possession edge above median. Low = everything else. See the key below the table.",
-            "Model pick": "The team with the better weighted efficiency (Wtd Eff). It always backs the stronger team and does not check whether it is stronger by more than the line. Use Edge for that.",
+            "Conf.": "High is the bet, Medium is close to break-even, Low is not a bet. The key under the table explains each one.",
         },
         "power": {
             "Rk": "Rank by net rating (adjusted offense minus adjusted defense).",
@@ -333,79 +251,38 @@ def tips() -> dict:
             "Tempo Rk": "Rank in tempo (1 = fastest).",
             "ESPN Rk": "Where ESPN's own current BPI ranks this team today (fetched fresh each run), for comparison.",
             "vs ESPN": "ESPN's rank minus this model's rank. Positive (green) = this model rates the team higher than ESPN does; negative = lower.",
-            "Change": "Places moved in the rankings since the comparison date shown above the table (about 7 days ago once enough history is saved). Green up, red down.",
+            "Change": "Places moved in the last 7 days. Green up, red down.",
         },
     }
 
 
-def history_groups(history: pd.DataFrame, limit_days: int = 120) -> list[dict]:
-    """One entry per game, with every pick on that game nested inside."""
-    if history is None or history.empty:
-        return []
-    h = history[history["pick_type"] != "Watch"].copy()
-    dates = sorted(h["date"].dropna().unique(), reverse=True)[:limit_days]
-    h = h[h["date"].isin(dates)]
-    order = {"Edge": 0, "Model": 1, "Market": 2}
-    out = []
-    for (d, gid), grp in h.groupby(["date", "game_id"], sort=False):
-        grp = grp.sort_values("pick_type", key=lambda c: c.map(order).fillna(9))
-        first = grp.iloc[0]
-        picks = []
-        for _, r in grp.iterrows():
-            picks.append(_sanitize({
-                "type": r["pick_type"], "team": r["pick_team"], "side": r["pick_side"],
-                "line": r.get("pick_line"), "edge": r.get("edge"), "conf": r.get("confidence"),
-                "ev": r.get("enhanced_value"), "cover": r.get("cover_prob"), "mprob": r.get("market_prob"), "modelp": r.get("model_prob"),
-                "result": r.get("result"), "source": r.get("line_source"),
-            }))
-        out.append(_sanitize({
-            "date": d, "start": first.get("start"), "gid": gid, "away": first["t1"], "home": first["t2"],
-            "s1": first.get("t1_score"), "s2": first.get("t2_score"), "picks": picks,
-        }))
-    out.sort(key=lambda g: (g["date"] or "", -(pd.Timestamp(g["start"]).timestamp() if g.get("start") else 0)),
-             reverse=True)
-    return out
-
-
-def build_payload(day: date, results: pd.DataFrame, record: pd.DataFrame, trend: pd.DataFrame,
-                  history: pd.DataFrame, games: list[dict], rows: list[dict], ratings: pd.DataFrame,
-                  ratings_source: str, data_dir: Path | None, notes: list[str],
-                  backtest: dict | None = None) -> dict:
-    today = pd.DataFrame()
+def build_payload(day: date, results: pd.DataFrame, history: pd.DataFrame, games: list[dict], rows: list[dict],
+                  ratings: pd.DataFrame, source: str, notes: list[str], lines: dict,
+                  before: pd.DataFrame | None, before_date: str) -> dict:
+    board = pd.DataFrame()
     if not results.empty and "Edge Size" in results:
-        today = results[results["Line"].fillna("") != ""].copy()
-        today["_tier"] = today["Confidence"].map({"High": 0, "Medium": 1}).fillna(2)
-        today = today.sort_values(["_tier", "Poss Edge"], ascending=[True, False], na_position="last")
-    hist = history.copy()
-    if not hist.empty:
-        hist = hist.sort_values(["date", "start"], ascending=[False, True], na_position="last").head(3000)
-    power = power_table(ratings, data_dir) if ratings is not None and not ratings.empty else pd.DataFrame()
+        board = results[results["Line"].fillna("") != ""].copy()
+        board["_tier"] = board["Confidence"].map({"High": 0, "Medium": 1}).fillna(2)
+        board = board.sort_values(["_tier", "Poss Edge"], ascending=[True, False], na_position="last")
+    power = power_table(ratings, before)
+    stake, price = float(config.PORTFOLIO_STAKE), float(config.PORTFOLIO_PRICE)
     return {
-        "day": day.strftime("%A, %B %d, %Y").replace(" 0", " "),
+        "day": f"{day:%A, %B} {day.day}, {day.year}",
+        "slate": day.isoformat(), "isNext": day > date.today(),
         "updated": datetime.now().strftime("%b %d, %Y %I:%M %p ET").replace(" 0", " "),
-        "mode": "Legacy Excel" if config.LEGACY_EXCEL_MODE else "Standard",
-        "edgeBuckets": list(config.EDGE_BUCKETS),
-        "tips": tips(),
-        "ratingsSource": ratings_source,
-        "confKey": conf_key(),
-        "possHigh": getattr(config, "HIGH_POSS_EDGE", 0.8957),
-        "possMed": getattr(config, "MEDIUM_POSS_EDGE", 0.0836),
-        "today": {"cols": [h for _, h in TODAY_COLS], "rows": _records(today, TODAY_COLS)},
-        "record": {"cols": list(record.columns), "rows": _records(record, [(c, c) for c in record.columns])},
-        "trend": {"cols": list(trend.columns), "rows": _records(trend, [(c, c) for c in trend.columns])},
-        "history": history_groups(history),
-        "livePicks": live_picks(results, history),
-        "portfolio": portfolio(history, backtest),
-        "marketEval": _market_eval(data_dir),
-        "clv": _clv(data_dir),
-        "marketEdges": int((pd.to_numeric(results["Win% Edge (T1)"], errors="coerce").abs() >= config.MARKET_EDGE_MIN).sum())
-                       if not results.empty and "Win% Edge (T1)" in results else 0,
+        "tips": tips(), "confKey": CONF_KEY, "ratingsSource": source,
+        "possHigh": config.HIGH_POSS_EDGE, "possMed": config.MEDIUM_POSS_EDGE,
+        "rulesSetOn": config.RULES_SET_ON,
+        "stake": stake, "price": price, "win": round(stake * (100 / -price if price < 0 else price / 100), 2),
+        "games": len(results),
+        "today": {"cols": [h for _, h in TODAY_COLS], "rows": _records(board, TODAY_COLS)},
         "odds": _sanitize(odds_compare(games, rows)),
-        "espnCompare": espn_compare(power, data_dir),
+        "picks": {"cols": PICK_COLS, "rows": pick_rows(history, lines)},
+        "livePicks": live_picks(results, history),
         "power": {"cols": list(power.columns), "rows": _records(power, [(c, c) for c in power.columns]),
-                  "source": ratings_source, "ref": power.attrs.get("ref", ""), "files": power.attrs.get("files", 0)},
+                  "ref": before_date},
+        "espnCompare": espn_compare(power),
         "notes": list(notes),
-        "games": int(len(results)) if not results.empty else 0,
     }
 
 
@@ -487,7 +364,6 @@ section[hidden]{display:none}
 .tile .top{display:flex;justify-content:space-between;gap:8px}
 .tile .v{font-size:52px;font-weight:700;letter-spacing:-.04em;line-height:1;margin-top:auto;padding-top:18px}
 .tile .s{font-size:12.5px;margin-top:8px;color:var(--ink-2)}
-.tile .arrow{position:absolute;right:14px;bottom:12px;font-size:16px}
 .tile .v.long{font-size:clamp(28px,3.4vw,44px)}
 .tile.blue{background:var(--blue);border-color:var(--blue);color:var(--on-blue)}
 .tile.blue .s,.tile.blue .lbl{color:var(--on-blue)}
@@ -541,6 +417,11 @@ button.src{background:none;font-family:inherit;cursor:help}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12.5px;color:var(--ink-2);margin:0 0 12px}
 .legend .sw{display:inline-block;padding:1px 6px}
 
+.pager{display:flex;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.notice{border-left:3px solid var(--blue);background:var(--paper-2);padding:10px 14px;margin:0 0 12px;font-size:13px}
+.empty .btn{margin-left:12px}
+.bx{padding:4px 0 6px}.bx table{font-size:12.5px}.bx th{position:static;background:transparent;cursor:default}.bx td,.bx th{padding:6px 10px}
+.bx tbody tr>td{background:transparent!important}.bx tbody tr>td.better{background:var(--good-bg)!important}
 /* today: compact board + phone cards */
 .cards{display:none}
 .gcard{border-top:1px solid var(--rule);padding:12px 2px 14px}
@@ -551,7 +432,7 @@ button.src{background:none;font-family:inherit;cursor:help}
 .gcard .k{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .gcard .v{font-size:13.5px;font-weight:600;margin-top:2px}
 @media (max-width:720px){ #todayTbl{display:none} .cards{display:block} label[for=todayMore],#todayMoreWrap{display:none} }
-.key{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--rule);margin-top:14px}
+.key{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--rule);margin-top:14px}
 .key>div{padding:12px 14px 4px 0}
 .key>div+div{padding-left:14px;border-left:1px solid var(--line)}
 .key .kt{display:flex;align-items:center;gap:8px;margin-bottom:6px}
@@ -652,8 +533,7 @@ body.has-dock .wrap{padding-bottom:90px}
   .legend{font-size:12px}
   .controls .seg{display:flex !important;flex-wrap:wrap;width:100%;max-width:100%}
   .controls .seg button{flex:1 1 auto;padding:8px 6px}
-  #recordTbl td:first-child,#powerTbl td:nth-child(2){white-space:normal}
-  #recordTbl .indent{padding-left:12px}
+  #powerTbl td:nth-child(2){white-space:normal}
 }
 /* portfolio */
 .pfsec .card-h{cursor:pointer}
@@ -714,26 +594,25 @@ footer a{color:var(--ink)}
   <nav role="tablist">
     <button role="tab" aria-selected="true" data-tab="today"><span class="n">01</span>Today</button>
     <button role="tab" aria-selected="false" data-tab="live"><span class="n">02</span>Live</button>
-    <button role="tab" aria-selected="false" data-tab="rate"><span class="n">03</span>Success Rate</button>
+    <button role="tab" aria-selected="false" data-tab="results"><span class="n">03</span>Results</button>
     <button role="tab" aria-selected="false" data-tab="history"><span class="n">04</span>History</button>
-    <button role="tab" aria-selected="false" data-tab="books"><span class="n">05</span>Odds by Book</button>
-    <button role="tab" aria-selected="false" data-tab="power"><span class="n">06</span>Power Rankings</button>
-    <button role="tab" aria-selected="false" data-tab="portfolio"><span class="n">07</span>Portfolio</button>
+    <button role="tab" aria-selected="false" data-tab="power"><span class="n">05</span>Rankings</button>
   </nav>
 
   <section id="today">
     <div class="tiles" id="todayTiles"></div>
     <div class="card">
-      <div class="card-h"><h2>Today's board</h2><span class="lbl muted">Sorted by confidence, then possession edge</span></div>
+      <div class="card-h"><h2 id="boardTitle">Today's board</h2><span class="lbl muted">Sorted by confidence, then possession edge</span></div>
       <div class="controls">
-        <label class="lbl muted" for="edgeMin">Show</label>
-        <select id="edgeMin"></select>
+        <label class="lbl muted" for="tierShow">Show</label>
+        <select id="tierShow"><option value="hm">High + Medium</option><option value="h">High only</option><option value="all">All games</option></select>
         <input type="search" id="todaySearch" placeholder="Search team">
         <label class="chk" id="todayMoreWrap"><input type="checkbox" id="todayMore"> Show all columns</label>
       </div>
+      <p class="notice" id="nextNote" hidden></p>
       <div class="tbl" id="todayTbl"></div>
       <div class="cards" id="todayCards"></div>
-      <p class="sub">Away = T1, Home = T2. Hover or tap &#9432; for what each column means. <span id="ratingsSrc"></span></p>
+      <p class="sub">Click a game to compare sportsbooks. Green = better than the standard line. Hover or tap &#9432; for what a column means. <span id="ratingsSrc"></span></p>
       <div class="key" id="confKey" aria-label="Confidence key"></div>
     </div>
   </section>
@@ -757,50 +636,37 @@ footer a{color:var(--ink)}
     </div>
   </section>
 
-  <section id="rate" hidden>
-    <div class="tiles" id="rateTiles"></div>
-    <div class="card"><div class="card-h"><h2>Cumulative success rate</h2><span class="lbl muted">Sportsbook edge picks</span></div>
-      <div class="chart" id="chart"></div>
-      <p class="sub">Dashed line = 52.4%, break-even against the spread at -110.</p>
+  <section id="results" hidden>
+    <div class="tiles" id="resTiles"></div>
+    <div class="card">
+      <div class="card-h"><h2>Bankroll</h2><span class="lbl muted" id="pfRule"></span></div>
+      <div class="controls">
+        <div class="seg" id="pfSections" role="group" aria-label="Confidence to show"></div>
+        <select id="pfRange" aria-label="Date range"></select>
+      </div>
+      <div class="chart" id="pfChart"></div>
+      <div class="legend" id="pfLegend"></div>
     </div>
-    <div class="card"><div class="card-h"><h2>How to read this</h2><span class="lbl muted">Units</span></div>
-      <p class="sub" style="margin:0">A <b>unit</b> is one standard bet. <b>Units</b> = profit or loss if you bet 1 unit on every pick in a group. Against the spread at the usual -110 price, a win pays <b>+0.91</b>, a loss costs <b>-1</b>, and a push is <b>0</b>. So +5.00 units means you would be up five bets' worth; with $100 bets that is +$500. Because a loss costs more than a win pays, you need to win <b>52.4%</b> just to break even. Market picks are paid at the market's own price instead of -110.</p>
+    <div class="card"><div class="card-h"><h2>Record by confidence</h2><span class="lbl muted">Against the spread</span></div>
+      <div class="tbl" id="tierTbl"></div>
+      <p class="sub" id="tierNote" style="margin-bottom:0"></p>
     </div>
-    <div class="card"><div class="card-h"><h2>Closing line value</h2><span class="lbl muted">Edge picks</span></div>
+    <div class="card"><div class="card-h"><h2>Closing line value</h2><span class="lbl muted">High picks</span></div>
       <div class="tiles" id="clvTiles" style="margin-bottom:8px"></div>
-      <p class="sub" style="margin:0">The line usually moves toward the right number before tip-off, as sharp money comes in. If the line you could have bet when the pick first appeared is <b>better than the closing line</b> (the last line before tip-off), the pick beat the close. Beating the close more than half the time is one of the strongest signs a model finds real value, and it shows up after far fewer games than win-loss does. Opening = first run that saw the game; closing = last run before tip-off.</p>
+      <p class="sub" style="margin:0" id="clvNote"></p>
     </div>
-    <div class="card"><div class="card-h"><h2>Record by pick type</h2><button class="btn" id="recExpand" type="button">Expand all</button></div><div class="tbl" id="recordTbl"></div>
-      <p class="sub">Click a group to show its breakdown. Success is judged on the Sportsbook Edge picks; Model and Market picks are tracked as supplemental information only. Confidence uses the current rules for every pick.</p></div>
-    <div class="card"><div class="card-h"><h2>Model odds vs market odds</h2><span class="lbl muted">Supplemental</span></div>
-      <div id="mktEval"></div>
-    </div>
-    <div class="card"><div class="card-h"><h2>Edge picks by day</h2><span class="lbl muted">Against the spread</span></div><div class="tbl" id="trendTbl"></div></div>
   </section>
 
   <section id="history" hidden>
     <div class="card">
-      <div class="card-h"><h2>Pick history</h2><span class="lbl muted">Judged on the Edge pick. Click a game for supplemental picks.</span></div>
+      <div class="card-h"><h2>Pick history</h2><span class="lbl muted" id="histCount"></span></div>
       <div class="controls">
-        <select id="histRes"><option value="">All edge results</option><option>W</option><option>L</option><option>P</option><option value="pending">Pending</option></select>
+        <select id="histConf" aria-label="Confidence"><option value="">All confidence levels</option><option>High</option><option>Medium</option><option>Low</option></select>
+        <select id="histRes" aria-label="Result"><option value="">All results</option><option value="W">Wins</option><option value="L">Losses</option><option value="P">Pushes</option><option value="pending">Pending</option></select>
         <input type="search" id="histSearch" placeholder="Search team or date">
-        <button class="btn" id="histExpand" type="button">Expand all</button>
       </div>
       <div class="tbl" id="histTbl"></div>
-    </div>
-  </section>
-
-  <section id="books" hidden>
-    <div class="card">
-      <div class="card-h"><h2>Odds by book</h2><span class="lbl muted">DraftKings is the standard line</span></div>
-      <div class="controls">
-        <input type="search" id="bookSearch" placeholder="Search team">
-        <label class="chk"><input type="checkbox" id="betterOnly"> Only games where another book beats the standard line</label>
-        <button class="btn" id="expandAll" type="button">Expand all</button>
-      </div>
-      <div class="legend"><span>DraftKings is the standard line. If it has no line for a game, the next biggest book is used and tagged (e.g. <span class="src" style="margin:0">FD</span> = FanDuel). Click a game to see every book.</span>
-        <span><span class="sw better">better</span> more points, a better price, or a better moneyline than the standard line for that side</span></div>
-      <div class="tbl" id="bookTbl"></div>
+      <div class="pager" id="histPager"></div>
     </div>
   </section>
 
@@ -817,7 +683,7 @@ footer a{color:var(--ink)}
         <div class="about-body">
           <p class="sub" id="espnAgree"></p>
           <div id="espnDiff"></div>
-          <p class="sub">This model starts from ESPN's preseason BPI and learns from every finished game: each result moves a team's offense, defense and tempo toward what actually happened, a little less with every game played. ESPN's current BPI is fetched separately each run so you can see whether the two agree. Large gaps on a team usually mean a few unusual results, or something ESPN accounts for that results alone don't show (injuries, roster changes).</p>
+          <p class="sub">These are this model's own ratings. They start from ESPN's BPI in early November, then every finished game moves both teams toward what happened, a little less with each game played. Picks use ESPN's current BPI, not this table.</p>
         </div>
       </details>
       <div class="tbl" id="powerTbl"></div>
@@ -841,7 +707,7 @@ footer a{color:var(--ink)}
   <footer>
     <a class="sq" href="NCAAM_Dashboard.xlsx" aria-label="Download the Excel dashboard">&#8599;</a>
     <div class="cta">Download<br>the full<br>dashboard.</div>
-    <div><div class="lbl">Data</div><ul><li><a href="NCAAM_Dashboard.xlsx">Excel dashboard</a></li><li><a href="pick_history.csv">Pick history (CSV)</a></li><li id="mode"></li></ul></div>
+    <div><div class="lbl">Data</div><ul><li><a href="NCAAM_Dashboard.xlsx">Excel dashboard</a></li><li><a href="pick_history.csv">Pick history (CSV)</a></li></ul></div>
     <div><div class="lbl">Last run</div><ul id="notes"></ul></div>
   </footer>
   <div id="hint" role="tooltip"></div>
@@ -885,22 +751,20 @@ $('theme').onclick = () => {
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   root.dataset.theme = dark ? 'light' : 'dark';
   try { localStorage.setItem('theme', root.dataset.theme); } catch(e) {}
-  drawChart(); if (pfReady) drawPortfolio();
+  if (pfReady) drawPortfolio();
 };
-$('day').textContent = D.day;
+$('day').textContent = new Date().toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York'});
 $('updated').textContent = 'Updated ' + D.updated;
-$('mode').textContent = 'Mode: ' + D.mode;
-D.notes.forEach(n => $('notes').append(el('li', {textContent: n, className: n.startsWith('OUT OF DATE') ? 'down' : ''})));
+D.notes.forEach(n => $('notes').append(el('li', {textContent: n, className: /unavailable|skipped/.test(n) ? 'down' : ''})));
 
 // tabs
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
   document.querySelectorAll('section').forEach(s => s.hidden = s.id !== b.dataset.tab);
-  if (b.dataset.tab === 'rate') drawChart();
-  if (b.dataset.tab === 'portfolio' && pfReady) drawPortfolio();
+  if (b.dataset.tab === 'results' && pfReady) drawPortfolio();
   try { localStorage.setItem('tab', b.dataset.tab); } catch(e) {}
 });
-try { const t = localStorage.getItem('tab'); if (t) { const b = document.querySelector('nav button[data-tab="'+t+'"]'); if (b) b.click(); } } catch(e) {}
+try { let t = localStorage.getItem('tab'); t = {rate: 'results', portfolio: 'results', books: 'today'}[t] || t; if (t) { const b = document.querySelector('nav button[data-tab="'+t+'"]'); if (b) b.click(); } } catch(e) {}
 
 // info tooltips
 const hint = $('hint'); let pinned = null;
@@ -930,8 +794,7 @@ addEventListener('keydown', ev => { if (ev.key === 'Escape') hideHint(); });
 function tile(host, i, k, v, s, cls) {
   host.append(el('div', {className: 'tile ' + (cls || '')}, [
     el('div', {className: 'top'}, [el('span', {className: 'lbl', textContent: k}), el('span', {className: 'lbl', textContent: pad2(i)})]),
-    el('div', {className: 'v' + (String(v).length >= 7 ? ' long' : ''), textContent: v}), el('div', {className: 's', textContent: s}),
-    el('span', {className: 'arrow', textContent: '↗'})]));
+    el('div', {className: 'v' + (String(v).length >= 7 ? ' long' : ''), textContent: v}), el('div', {className: 's', textContent: s})]));
 }
 
 // sortable table
@@ -939,20 +802,16 @@ function tagText(tag, src) {
   if (tag === 'PRE') return 'PRE = pregame line. This game has already tipped off, so the board shows the line, pick and confidence saved before the game. Live in-game odds are ignored.' + (src ? ' Source: ' + String(src).replace(/^Pregame: /, '') + '.' : '');
   return tag + ' = ' + (src || 'another sportsbook') + '. DraftKings had no line for this game, so the next biggest sportsbook was used.';
 }
-function tagBtnText(tag, label, text) {
-  const b = infoBtn(label, text);
-  b.className = 'src'; b.textContent = tag; b.style.cursor = 'help';
-  return b;
-}
 function tagBtn(tag, src) {
   const b = infoBtn(tag === 'PRE' ? 'Pregame line' : 'Line source', tagText(tag, src));
   b.className = 'src'; b.textContent = tag; b.style.cursor = 'help';
   return b;
 }
-function table(host, cols, rows, fmt, tipMap, sortBy) {
+// detail(row) may return a node to show under a row when it is clicked
+function table(host, cols, rows, fmt, tipMap, sortBy, detail) {
   host.replaceChildren();
   if (!rows.length) { host.append(el('div', {className: 'empty', textContent: 'Nothing to show yet.'})); return; }
-  let sortI = -1, dir = 1;
+  let sortI = -1, dir = 1; const opened = new Set();
   const numCol = cols.map((_, i) => rows.some(r => isNum(r[i])) && rows.every(r => r[i] == null || isNum(r[i])));
   const t = el('table'), tb = el('tbody'), hr = el('tr');
   cols.forEach((c, i) => {
@@ -964,11 +823,11 @@ function table(host, cols, rows, fmt, tipMap, sortBy) {
   t.append(el('thead', null, [hr]), tb); host.append(t);
   function body() {
     const rs = rows.slice();
-    const RANK = {High: 0, Medium: 1, Low: 2, Check: 3};
+    const RANK = {High: 0, Medium: 1, Low: 2};
     const key = v => (typeof v === 'string' && v in RANK) ? RANK[v] : v;
     const kv = r => { const k = sortBy ? sortBy(cols[sortI], r) : undefined; return k !== undefined ? k : key(r[sortI]); };
     if (sortI >= 0) rs.sort((a, b) => { const x = kv(a), y = kv(b); if (x == null || x === '') return 1; if (y == null || y === '') return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
-    tb.replaceChildren(...rs.map((r, ri) => {
+    tb.replaceChildren(...rs.flatMap((r, ri) => {
       const tr = el('tr', {className: ri % 2 ? 'alt' : ''});
       r.forEach((v, i) => {
         const td = el('td', {className: numCol[i] ? 'n' : ''});
@@ -976,7 +835,12 @@ function table(host, cols, rows, fmt, tipMap, sortBy) {
         if (out instanceof Node) td.append(out); else td.textContent = out != null ? out : (v == null ? '' : String(v));
         tr.append(td);
       });
-      return tr;
+      const d = detail && detail(r);
+      if (!d) return [tr];
+      tr.classList.add('parent'); tr.tabIndex = 0; tr.setAttribute('aria-expanded', opened.has(r));
+      const flip = () => { if (opened.has(r)) opened.delete(r); else opened.add(r); body(); };
+      tr.onclick = flip; tr.onkeydown = e => { if (e.key === 'Enter' && e.target === tr) flip(); };
+      return opened.has(r) ? [tr, el('tr', {className: 'child'}, [el('td', {colSpan: cols.length}, [d])])] : [tr];
     }));
   }
   body();
@@ -984,16 +848,18 @@ function table(host, cols, rows, fmt, tipMap, sortBy) {
 
 // ---------- 01 Today
 const T = D.today, ti = n => T.cols.indexOf(n);
-const buckets = D.edgeBuckets.length ? D.edgeBuckets : [0, 2, 4, 6];
-const b1 = buckets[1] || 2, b2 = buckets[2] || 4;
-[['hm', 'High + Medium'], ['h', 'High only'], ['all', 'All games']].forEach(([v, t]) => $('edgeMin').append(el('option', {value: v, textContent: t})));
-$('edgeMin').value = 'hm';
-const nStrong = T.rows.filter(r => isNum(r[ti('Edge')]) && r[ti('Edge')] >= b1).length;
-const nBig = T.rows.filter(r => isNum(r[ti('Edge')]) && r[ti('Edge')] >= b2).length;
-tile($('todayTiles'), 1, 'Games', D.games, 'On the ESPN schedule', '');
-tile($('todayTiles'), 2, 'Edges ' + b2 + '+', nBig, nStrong + ' at ' + b1 + '+ points', 'blue');
+const tierChip = v => v ? chip(v, v === 'High' ? 'hi' : v === 'Medium' ? 'md' : '') : '';
+const nTier = t => T.rows.filter(r => r[ti('Conf.')] === t).length;
+const slateName = new Date(D.slate + 'T12:00:00').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'});
+if (D.isNext) {
+  $('boardTitle').textContent = 'Next games: ' + slateName;
+  $('nextNote').hidden = false;
+  $('nextNote').textContent = 'No Division I games today. This is the next slate, ' + D.day + '. Lines and picks can change until tip-off.';
+}
+tile($('todayTiles'), 1, 'High picks', nTier('High'), 'Bet the underdog', 'blue');
+tile($('todayTiles'), 2, 'Medium picks', nTier('Medium'), 'Close to break-even', '');
 tile($('todayTiles'), 3, 'With a line', T.rows.length, 'Priced by sportsbooks', '');
-tile($('todayTiles'), 4, 'High confidence', T.rows.filter(r => r[ti('Conf.')] === 'High').length, T.rows.filter(r => r[ti('Conf.')] === 'Medium').length + ' Medium \u00b7 bet the underdog', 'black');
+tile($('todayTiles'), 4, 'Games', D.games, D.isNext ? 'On ' + slateName : 'On the ESPN schedule', 'black');
 let lineTags = {};
 const subTag = t => t && t !== 'DK' && t !== 'CONS';
 function fmtToday(c, v, r) {
@@ -1002,18 +868,39 @@ function fmtToday(c, v, r) {
     const [tag, src] = lineTags[r[1]] || [];
     if (subTag(tag)) return el('span', null, [document.createTextNode(v), tagBtn(tag, src)]);
   }
-  if (c === 'Edge') return chip(v.toFixed(1), v >= b2 ? 'hi' : v >= b1 ? 'md' : '');
+  if (c === 'Edge') return sgn(v);
   if (c === 'Poss. edge') return chip((v > 0 ? '+' : '') + v.toFixed(2), v > D.possHigh ? 'hi' : v > D.possMed ? 'md' : '');
-  if (c === 'Conf.') return v ? chip(v === 'Check' ? 'Check' : v, v === 'High' ? 'hi' : v === 'Medium' ? 'md' : v === 'Check' ? 'L' : '') : '';
-  if (c.indexOf('win') >= 0 || c === 'Cover %') return pct(v);
+  if (c === 'Conf.') return tierChip(v);
+  if (c.indexOf('win') >= 0) return pct(v);
   if (c.indexOf('margin') >= 0 || c.indexOf('Best') === 0) return sgn(v);
   return null;
 }
-const MAIN = ['Time', 'Matchup', 'Line', 'Edge pick', 'Poss. edge', 'Edge', 'Cover %', 'Conf.'];
+const MAIN = ['Time', 'Matchup', 'Line', 'Edge pick', 'Conf.', 'Poss. edge', 'Edge'];
 const MORE = ['Proj away margin', 'Model away win', 'Market away win', 'Books', 'Best away', 'Best home'];
-const short = v => v == null ? '' : String(v).replace(/ covers$/, '');
+// sportsbook comparison for one game
+const sp = (pt, px) => { const f = el('span'); f.append(document.createTextNode(line(pt))); if (isNum(px)) f.append(el('span', {className: 'px', textContent: '(' + (px > 0 ? '+' : '') + Math.round(px) + ')'})); return f; };
+const ml = v => isNum(v) ? (v > 0 ? '+' : '') + Math.round(v) : '';
+const BOOKS = {}; (D.odds || []).forEach(g => { BOOKS[g.gid] = g; });
+function bookTable(gid) {
+  const g = BOOKS[gid];
+  if (!g || !(g.dk || g.books.length)) return null;
+  const tb = el('tbody'), dk = g.dk || {};
+  const row = (name, b, better, bold) => {
+    const c = (v, ok) => el('td', {className: 'n' + (ok ? ' better' : '')}, [v instanceof Node ? v : document.createTextNode(v)]);
+    tb.append(el('tr', null, [el('td', null, [el(bold ? 'b' : 'span', {textContent: name})]),
+      c(sp(b.away_pt, b.away_px), better.away_sp), c(sp(b.home_pt, b.home_px), better.home_sp),
+      c(ml(b.away_ml), better.away_ml), c(ml(b.home_ml), better.home_ml)]));
+  };
+  if (g.dk) row(dk.source + ' (standard)', dk, {}, true);
+  g.books.forEach(b => row(b.book, b, b.better || {}, false));
+  const a = g.awayAbbr || 'Away', h = g.homeAbbr || 'Home';
+  const t = el('table', null, [el('thead', null, [el('tr', null, ['Book', a, h, a + ' ML', h + ' ML'].map((x, i) => el('th', {textContent: x, className: i ? 'n' : ''})))]), tb]);
+  const box = el('div', {className: 'bx', style: 'overflow-x:auto'}, [t]);
+  if (g.closed) box.append(el('p', {className: 'sub', textContent: 'This game has started. These are the last odds saved before tip-off' + (g.closedAt ? ' (' + g.closedAt + ')' : '') + '.'}));
+  return box;
+}
 function todayRows() {
-  const show = $('edgeMin').value, q = $('todaySearch').value.trim().toLowerCase(), cf = r => r[ti('Conf.')];
+  const show = $('tierShow').value, q = $('todaySearch').value.trim().toLowerCase(), cf = r => r[ti('Conf.')];
   return T.rows.filter(r => (show === 'all' || cf(r) === 'High' || (show === 'hm' && cf(r) === 'Medium')) &&
     (!q || (String(r[ti('Away')]) + ' ' + String(r[ti('Home')])).toLowerCase().includes(q)));
 }
@@ -1021,184 +908,57 @@ function drawToday() {
   const rows = todayRows(), more = $('todayMore').checked;
   const cols = MAIN.concat(more ? MORE : []);
   const data = rows.map(r => { const d = cols.map(c => c === 'Matchup' ? r[ti('Away')] + ' @ ' + r[ti('Home')]
-    : c === 'Model pick' ? short(r[ti(c)]) : r[ti(c)]); d._start = r[ti('Start')] || ''; return d; });
+    : r[ti(c)]); d._start = r[ti('Start')] || ''; d._gid = r[ti('gid')]; return d; });
   lineTags = {}; rows.forEach(r => { lineTags[r[ti('Away')] + ' @ ' + r[ti('Home')]] = [r[ti('Line tag')], r[ti('Line source')]]; });
-  table($('todayTbl'), cols, data, fmtToday, (D.tips || {}).today, (c, r) => c === 'Time' ? r._start : undefined);
+  const nothing = () => {
+    const none = !T.rows.length, q = $('todaySearch').value.trim();
+    const e = el('div', {className: 'empty', textContent: none ? (D.games ? 'No sportsbook lines yet. They usually appear the day before.' : 'No games scheduled.')
+      : q ? 'No games match.' : 'No ' + ($('tierShow').value === 'h' ? 'High' : 'High or Medium') + ' picks right now.'});
+    if (!none && !q) e.append(el('button', {type: 'button', className: 'btn', textContent: 'Show all ' + T.rows.length + ' games', onclick: () => { $('tierShow').value = 'all'; drawToday(); }}));
+    return e;
+  };
+  if (rows.length) table($('todayTbl'), cols, data, fmtToday, (D.tips || {}).today, (c, r) => c === 'Time' ? r._start : undefined, r => bookTable(r._gid));
+  else $('todayTbl').replaceChildren(nothing());
   // phone: one card per game
   const host = $('todayCards'); host.replaceChildren();
-  if (!rows.length) { host.append(el('div', {className: 'empty', textContent: 'Nothing to show yet.'})); return; }
+  if (!rows.length) { host.append(nothing()); return; }
   rows.forEach(r => {
-    const kv = (k, v) => el('div', null, [el('div', {className: 'k', textContent: k}), (() => { const d = el('div', {className: 'v'}); if (v instanceof Node) d.append(v); else d.textContent = v == null ? '' : v; return d; })()]);
-    const edge = r[ti('Edge')], conf = r[ti('Conf.')];
-    host.append(el('div', {className: 'gcard'}, [
+    const conf = r[ti('Conf.')], pe = r[ti('Poss. edge')];
+    const card = el('div', {className: 'gcard'}, [
       el('div', {className: 'row1'}, [el('div', {className: 'teams', textContent: r[ti('Away')] + ' @ ' + r[ti('Home')]}), el('div', {className: 'meta'}, [document.createTextNode((r[ti('Time')] || '') + '  ' + (r[ti('Line')] || '')), ...(subTag(r[ti('Line tag')]) ? [tagBtn(r[ti('Line tag')], r[ti('Line source')])] : [])])]),
       el('div', {className: 'grid'}, [
-        kv('Edge pick', r[ti('Edge pick')]),
-        kv('Edge', isNum(edge) ? chip(edge.toFixed(1), edge >= b2 ? 'hi' : edge >= b1 ? 'md' : '') : ''),
-        kv('Cover %', pct(r[ti('Cover %')])),
-        kv('Confidence', conf ? chip(conf, conf === 'High' ? 'hi' : conf === 'Medium' ? 'md' : conf === 'Check' ? 'L' : '') : ''),
-        kv('Proj away margin', sgn(r[ti('Proj away margin')])),
-        kv('Away win: model / market', pct(r[ti('Model away win')]) + (isNum(r[ti('Market away win')]) ? ' / ' + pct(r[ti('Market away win')]) : ''))
-      ])]));
+        kv2('Edge pick', r[ti('Edge pick')]), kv2('Confidence', tierChip(conf)),
+        kv2('Possession edge', isNum(pe) ? fmtToday('Poss. edge', pe) : 'n/a'), kv2('Proj away margin', sgn(r[ti('Proj away margin')]))
+      ])]);
+    const books = bookTable(r[ti('gid')]);
+    if (books) card.append(el('details', {className: 'about', style: 'margin:10px 0 0'}, [el('summary', {textContent: 'Compare sportsbooks'}), books]));
+    host.append(card);
   });
 }
 $('todayMore').onchange = drawToday;
 (D.confKey || []).forEach(k => {
-  const cls = k.tier === 'High' ? 'hi' : k.tier === 'Medium' ? 'md' : k.tier === 'Check' ? 'L' : '';
   $('confKey').append(el('div', null, [
-    el('div', {className: 'kt'}, [chip(k.tier, cls), el('span', {className: 'kr', textContent: k.range})]),
+    el('div', {className: 'kt'}, [tierChip(k.tier), el('span', {className: 'kr', textContent: k.range})]),
     el('p', {textContent: k.text})]));
 });
 if (D.ratingsSource) $('ratingsSrc').textContent = 'Ratings: ' + D.ratingsSource + '.';
-$('edgeMin').onchange = drawToday; $('todaySearch').oninput = drawToday; drawToday();
+$('tierShow').onchange = drawToday; $('todaySearch').oninput = drawToday; drawToday();
 
-// ---------- 02 Success rate
-const R = D.record, ri = n => R.cols.indexOf(n);
-const recRow = label => R.rows.find(r => String(r[0]).trim() === label);
-const e = recRow('Sportsbook Edge (all)') || [], m = recRow('Market Edge (all, straight up)') || [];
-tile($('rateTiles'), 1, 'Edge record', e.length ? e[ri('W')] + '-' + e[ri('L')] + '-' + e[ri('P')] : '0-0-0', 'W-L-P against the spread', '');
-tile($('rateTiles'), 2, 'Edge success', pct(e[ri('Success Rate')]) || 'n/a', 'Break-even is 52.4%', 'blue');
-tile($('rateTiles'), 3, 'Edge units', isNum(e[ri('Units')]) ? (e[ri('Units')] > 0 ? '+' : '') + e[ri('Units')].toFixed(2) : 'n/a', '1 unit per pick at -110', '');
-const ME = D.marketEval || {};
-const l7 = recRow('Last 7 days') || [];
-tile($('rateTiles'), 4, 'Last 7 days', l7.length ? l7[ri('W')] + '-' + l7[ri('L')] + '-' + l7[ri('P')] : '0-0-0',
-  (isNum(l7[ri('Success Rate')]) ? pct(l7[ri('Success Rate')]) + ' \u00b7 ' : '') + 'Edge picks against the spread', 'black');
-const units = v => isNum(v) ? (v > 0 ? '+' : '') + v.toFixed(2) : '';
-const recOpen = new Set(); let recAll = false;
-const REC_TIPS = {
-  'W': 'Wins.', 'L': 'Losses.', 'P': 'Pushes (exactly on the line), counted as no bet.',
-  'Success Rate': 'Wins / (wins + losses). Break-even against the spread at -110 is 52.4%.',
-  'Units': 'Profit or loss betting 1 unit per pick. At -110 a win is +0.91, a loss -1, a push 0. Market picks are paid at the market price.',
-  'Rate': 'Wins / (wins + losses). Break-even is 52.4%.'
-};
-function recGroups() {
-  const groups = []; let cur = null;
-  R.rows.forEach(r => { const lbl = String(r[0]); if (lbl.startsWith('  ')) { if (cur) cur.kids.push(r); } else { cur = {row: r, kids: []}; groups.push(cur); } });
-  return groups;
-}
-function drawRecord() {
-  const host = $('recordTbl'); host.replaceChildren();
-  const mob = mobile();
-  const cols = mob ? ['Pick type', 'W-L-P', 'Rate', 'Units'] : ['', 'Pick type', 'W', 'L', 'P', 'Picks', 'Success Rate', 'Units'];
-  const vals = r => mob ? [r[ri('W')] + '-' + r[ri('L')] + '-' + r[ri('P')], pct(r[ri('Success Rate')]), units(r[ri('Units')])]
-                        : [r[ri('W')], r[ri('L')], r[ri('P')], r[ri('Picks')], pct(r[ri('Success Rate')]), units(r[ri('Units')])];
-  const t = el('table'), tb = el('tbody'), hr = el('tr');
-  cols.forEach((c, i) => { const th = el('th', {textContent: c, className: i >= (mob ? 1 : 2) ? 'n' : ''}); if (REC_TIPS[c]) th.append(infoBtn(c, REC_TIPS[c])); hr.append(th); });
-  t.append(el('thead', null, [hr]), tb); host.append(t);
-  recGroups().forEach((g, gi) => {
-    const label = String(g.row[0]).trim(), open = recAll || recOpen.has(label), has = g.kids.length > 0;
-    const tr = el('tr', {className: 'parent' + (gi % 2 ? ' alt' : '')});
-    const name = el('span', null, [document.createTextNode((mob && has ? (open ? '− ' : '+ ') : '') + label)]);
-    if (!mob) tr.append(el('td', {className: 'tog', textContent: has ? (open ? '−' : '+') : ''}));
-    tr.append(el('td', null, [el('b', null, [name])]));
-    vals(g.row).forEach(v => tr.append(el('td', {className: 'n', textContent: v})));
-    if (has) tr.onclick = () => { if (recOpen.has(label)) recOpen.delete(label); else recOpen.add(label); recAll = false; drawRecord(); };
-    tb.append(tr);
-    if (open) g.kids.forEach(k => {
-      const c = el('tr', {className: 'child'});
-      if (!mob) c.append(el('td'));
-      c.append(el('td', {className: 'bk', textContent: String(k[0]).trim()}));
-      vals(k).forEach(v => c.append(el('td', {className: 'n', textContent: v})));
-      tb.append(c);
-    });
-  });
-}
-$('recExpand').onclick = () => { recAll = !recAll; if (!recAll) recOpen.clear(); $('recExpand').textContent = recAll ? 'Collapse all' : 'Expand all'; drawRecord(); };
-function drawMarketEval() {
-  const host = $('mktEval'); host.replaceChildren();
-  if (!ME.picks) { host.append(el('p', {className: 'sub', textContent: 'Appears once some Market picks have been graded.'})); return; }
-  const better = ME.brier_model <= ME.brier_market;
-  host.append(el('p', {className: 'sub', style: 'margin-top:0', textContent:
-    'A Market pick is a game where the model gave a team at least 5 points more win chance than Kalshi, Polymarket or the books. Those are usually underdogs, so they lose most of the time even when the model is right; a 1-17 record can still be fine if the model expected about 1 win. The fair test is whose probabilities were closer to what happened. The Brier score is the average squared gap between the probability and the result (1 = win, 0 = loss): lower is better.'}));
-  const rows = [
-    ['Games compared', ME.picks, ''], ['Actual wins', ME.wins, ''],
-    ['Wins the model expected', ME.expected_model.toFixed(1), 'Sum of model win %'],
-    ['Wins the market expected', ME.expected_market.toFixed(1), 'Sum of market win %'],
-    ['Brier score, model', ME.brier_model.toFixed(4), better ? 'Lower: model was closer' : ''],
-    ['Brier score, market', ME.brier_market.toFixed(4), better ? '' : 'Lower: market was closer']];
-  table(host.appendChild(el('div', {className: 'tbl'})), ['Measure', 'Value', 'Note'], rows);
-  host.append(el('p', {className: 'sub', textContent: better
-    ? 'So far the model’s odds were closer than the market’s on these games.'
-    : 'So far the market’s odds were closer than the model’s on these games, so the model is overrating these teams. Treat Market picks with caution until this flips.'}));
-}
-drawMarketEval();
-(function () {
-  const C = D.clv || {}, host = $('clvTiles');
-  tile(host, 1, 'Beat the close', isNum(C.beat_rate) ? pct(C.beat_rate) : 'n/a', C.moved ? C.beat + ' of ' + C.moved + ' picks where the line moved' : 'Needs finished games', 'blue');
-  tile(host, 2, 'Average CLV', isNum(C.avg_clv) ? (C.avg_clv > 0 ? '+' : '') + C.avg_clv.toFixed(2) + ' pts' : 'n/a', 'Opening minus closing number, pick side', '');
-  tile(host, 3, 'Games tracked', C.games || 0, 'Finished games in the research dataset', '');
-})();
-function drawTrend() {
-  const tc = D.trend.cols, t = n => tc.indexOf(n), rows = D.trend.rows.slice().reverse();
-  if (mobile()) {
-    const data = rows.map(r => [r[t('Date')], r[t('W')] + '-' + r[t('L')] + '-' + r[t('P')], r[t('Day Rate')],
-      r[t('Cumulative W')] + '-' + r[t('Cumulative L')] + (isNum(r[t('Cumulative Rate')]) ? ' (' + pct(r[t('Cumulative Rate')]) + ')' : '')]);
-    table($('trendTbl'), ['Date', 'W-L-P', 'Day', 'Cumulative'], data, (c, v) => (c === 'Day' ? pct(v) : c === 'Date' ? String(v).slice(5) : null));
-    return;
-  }
-  table($('trendTbl'), tc, rows, (c, v) => (c.indexOf('Rate') >= 0 ? pct(v) : null));
-}
-drawRecord(); drawTrend();
-
-function drawChart() {
-  const host = $('chart'); host.replaceChildren();
-  const tc = D.trend.cols, rows = D.trend.rows, di = tc.indexOf('Date'), ci = tc.indexOf('Cumulative Rate'), wi = tc.indexOf('Cumulative W'), li = tc.indexOf('Cumulative L');
-  const pts = rows.filter(r => isNum(r[ci]));
-  if (pts.length < 2) { host.append(el('div', {className: 'empty', textContent: 'The chart appears after two days of graded edge picks.'})); return; }
-  const W = Math.max(host.clientWidth || 640, 300), H = 240, pad = {l: 44, r: 14, t: 12, b: 28};
-  const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
-  const ys = pts.map(p => p[ci]).concat([0.524]);
-  const lo = Math.max(0, Math.floor((Math.min(...ys) - 0.05) * 10) / 10), hi = Math.min(1, Math.ceil((Math.max(...ys) + 0.05) * 10) / 10);
-  const x = i => pad.l + i * (W - pad.l - pad.r) / (pts.length - 1), y = v => pad.t + (hi - v) * (H - pad.t - pad.b) / (hi - lo);
-  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
-  s.setAttribute('viewBox', '0 0 ' + W + ' ' + H); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Cumulative success rate of edge picks by day');
-  const add = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); s.append(n); return n; };
-  for (let v = lo; v <= hi + 1e-9; v += 0.1) {
-    add('line', {x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: col('--grid'), 'stroke-width': 1});
-    add('text', {x: pad.l - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: col('--muted')}).textContent = Math.round(v * 100) + '%';
-  }
-  add('line', {x1: pad.l, x2: W - pad.r, y1: y(0.524), y2: y(0.524), stroke: col('--ink-2'), 'stroke-width': 1, 'stroke-dasharray': '4 4'});
-  const step = Math.ceil(pts.length / 6);
-  pts.forEach((p, i) => { if (i % step === 0 || i === pts.length - 1) add('text', {x: x(i), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: col('--muted')}).textContent = String(p[di]).slice(5); });
-  add('path', {d: pts.map((p, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(p[ci])).join(' '), fill: 'none', stroke: col('--blue'), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'});
-  const last = pts.length - 1;
-  add('circle', {cx: x(last), cy: y(pts[last][ci]), r: 4, fill: col('--blue'), stroke: col('--paper'), 'stroke-width': 2});
-  const hair = add('line', {y1: pad.t, y2: H - pad.b, stroke: col('--ink-2'), 'stroke-width': 1, visibility: 'hidden'});
-  const dot = add('circle', {r: 4, fill: col('--blue'), stroke: col('--paper'), 'stroke-width': 2, visibility: 'hidden'});
-  const tip = el('div', {className: 'tip'}); host.append(s, tip);
-  const hit = add('rect', {x: pad.l, y: 0, width: W - pad.l - pad.r, height: H, fill: 'transparent'});
-  const show = ev => {
-    const b = s.getBoundingClientRect(), px = (ev.clientX - b.left) * W / b.width;
-    const i = Math.max(0, Math.min(last, Math.round((px - pad.l) / ((W - pad.l - pad.r) / last)))), p = pts[i];
-    hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); hair.setAttribute('visibility', 'visible');
-    dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(p[ci])); dot.setAttribute('visibility', 'visible');
-    tip.replaceChildren(el('div', {textContent: p[di]}), el('div', {textContent: 'Cumulative ' + pct(p[ci]) + ' (' + p[wi] + '-' + p[li] + ')'}));
-    tip.style.display = 'block';
-    tip.style.left = Math.min(x(i) * b.width / W + 10, b.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '8px';
-  };
-  hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
-  hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; hair.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
-}
-addEventListener('resize', () => { if (!$('rate').hidden) drawChart(); if (!$('portfolio').hidden && pfReady) drawPortfolio(); });
-if (!$('rate').hidden) drawChart();
-
-
-// ---------- 04 Portfolio ($ per Edge pick at -110)
-const PF = D.portfolio || {bets: [], stake: 100, win: 90.91};
+// ---------- 03 Results (every logged pick; $ per pick)
+const PC = D.picks.cols, PICKLOG = D.picks.rows.map(r => { const o = {}; PC.forEach((c, i) => { o[c] = r[i]; }); return o; });
+PICKLOG.forEach(b => { b.pl = !b.result ? null : b.result === 'W' ? D.win : b.result === 'L' ? -D.stake : 0; });
+const SET = D.rulesSetOn, setName = new Date(SET + 'T12:00:00').toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
 const SECTIONS = [
-  {id: 'Overall', color: '--s1', test: b => true},
   {id: 'High', color: '--s2', test: b => b.conf === 'High'},
   {id: 'Medium', color: '--s3', test: b => b.conf === 'Medium'},
-  {id: 'Low', color: '--s4', test: b => b.conf === 'Low'},
-  {id: 'Check', color: '--s5', test: b => b.conf === 'Check'}];
+  {id: 'Low', color: '--s4', test: b => b.conf === 'Low'}];
+[['all', 'All season'], ['set', 'Since ' + setName + ' (rules set)'], ['7', 'Last 7 days']].forEach(([v, t]) => $('pfRange').append(el('option', {value: v, textContent: t})));
+const recText = s => s.w + '-' + s.l + (s.p ? '-' + s.p : '');
 const money = v => isNum(v) ? (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) : '';
 const smoney = v => isNum(v) ? (v > 0 ? '+' : '') + money(v) : '';
-let pfShow = new Set((store.get('pfShow2', 'High')).split(',').filter(Boolean));
-const pfOpen = new Set();
-const pfLimit = {};
-const pfRes = {};
-$('pfRule').textContent = money(PF.stake) + ' per pick at ' + (PF.price || -110) + ' (a win pays ' + money(PF.win) + ')' +
-  (PF.source === 'backtest' ? ' · every game since Nov 8 re-scored with the current rules' + (PF.rulesSetOn ? ' (set ' + PF.rulesSetOn + '; earlier games are the backtest)' : '') : '');
+let pfShow = new Set(store.get('pfShow2', 'High').split(',').filter(x => SECTIONS.some(sc => sc.id === x)));
+if (!pfShow.size) pfShow.add('High');
+$('pfRule').textContent = money(D.stake).replace('.00', '') + ' per pick at ' + D.price;
 SECTIONS.forEach(sc => {
   const b = el('button', {type: 'button', textContent: sc.id}); b.dataset.s = sc.id; b.setAttribute('aria-pressed', pfShow.has(sc.id));
   b.onclick = () => { if (pfShow.has(sc.id)) pfShow.delete(sc.id); else pfShow.add(sc.id); b.setAttribute('aria-pressed', pfShow.has(sc.id)); store.set('pfShow2', [...pfShow].join(',')); drawPortfolio(); };
@@ -1207,32 +967,32 @@ SECTIONS.forEach(sc => {
 $('pfRange').onchange = () => drawPortfolio();
 function pfBets() {
   const r = $('pfRange').value;
-  if (r === 'all') return PF.bets;
-  const cut = new Date(Date.now() - (+r) * 864e5).toISOString().slice(0, 10);
-  return PF.bets.filter(b => b.date >= cut);
+  if (r === 'all') return PICKLOG;
+  if (r === 'set') return PICKLOG.filter(b => b.date > SET);
+  return since7();
 }
+function since7() { const cut = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10); return PICKLOG.filter(b => b.date >= cut); }
 function pfStats(bets) {
   const g = bets.filter(b => b.result), w = g.filter(b => b.result === 'W').length, l = g.filter(b => b.result === 'L').length, pu = g.filter(b => b.result === 'P').length;
-  const net = g.reduce((a, b) => a + (b.pl || 0), 0), wag = (w + l) * PF.stake;
+  const net = g.reduce((a, b) => a + (b.pl || 0), 0), wag = (w + l) * D.stake;
   return {n: g.length, pending: bets.length - g.length, w, l, p: pu, net, wag, roi: wag ? net / wag : null, rate: (w + l) ? w / (w + l) : null};
 }
 function drawPortfolio() {
   const bets = pfBets(), cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
-  // tiles (overall)
-  const vis0 = SECTIONS.filter(sc => pfShow.has(sc.id)), inView = b => vis0.some(sc => sc.test(b));
-  const o = pfStats(bets.filter(inView)), th = $('pfTiles'); th.replaceChildren();
-  const viewName = vis0.length === 1 ? (vis0[0].id === 'Overall' ? 'All picks' : vis0[0].id + ' confidence') : vis0.map(sc => sc.id).join(' + ');
-  tile(th, 1, 'Net profit', smoney(o.net) || '$0.00', o.n + ' graded bets · ' + (viewName || 'nothing selected'), o.net >= 0 ? 'blue' : 'black');
-  tile(th, 2, 'Return on money bet', o.roi == null ? 'n/a' : (o.roi * 100).toFixed(1) + '%', 'Net profit / amount risked', '');
-  tile(th, 3, 'Record', o.w + '-' + o.l + '-' + o.p, o.rate == null ? 'No graded bets yet' : pct(o.rate) + ' wins (52.4% to break even)', '');
-  tile(th, 4, 'Pending', o.pending, 'Bets on games not final yet', '');
+  const vis0 = SECTIONS.filter(sc => pfShow.has(sc.id));
+  const o = pfStats(bets.filter(b => pfShow.has(b.conf))), th = $('resTiles'); th.replaceChildren();
+  const high = PICKLOG.filter(b => b.conf === 'High'), fair = pfStats(high.filter(b => b.date > SET)), full = pfStats(high);
+  tile(th, 1, 'High since ' + setName, recText(fair), (fair.rate == null ? 'No graded picks yet' : pct(fair.rate) + ' wins') + ' \u00b7 the fair test', 'blue');
+  tile(th, 2, 'High all season', recText(full), (full.rate == null ? '' : pct(full.rate) + ' wins \u00b7 ') + 'includes games used to set the rules', '');
+  tile(th, 3, 'Net profit shown', smoney(o.net) || '$0.00', o.n + ' ' + (vis0.map(sc => sc.id).join(' + ') || 'no') + ' picks' + (o.roi == null ? '' : ' \u00b7 ' + (o.roi * 100).toFixed(1) + '% return'), '');
+  tile(th, 4, 'Break-even', '52.4%', 'Win rate needed at -110' + (o.pending ? ' \u00b7 ' + o.pending + ' pending' : ''), 'black');
   // chart: cumulative profit by date for each visible section
   const host = $('pfChart'); host.replaceChildren(); $('pfLegend').replaceChildren();
   const graded = bets.filter(b => b.result);
   const dates = [...new Set(graded.map(b => b.date))].sort();
   const vis = SECTIONS.filter(sc => pfShow.has(sc.id));
   if (dates.length < 2 || !vis.length) {
-    host.append(el('div', {className: 'empty', textContent: !vis.length ? 'Pick at least one section above.' : 'The chart appears after two days of graded bets.'}));
+    host.append(el('div', {className: 'empty', textContent: !vis.length ? 'Pick at least one confidence level above.' : 'The chart appears after two days of graded bets.'}));
   } else {
     const series = vis.map(sc => {
       let run = 0; const byDate = {};
@@ -1253,11 +1013,17 @@ function drawPortfolio() {
       add('line', {x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v), stroke: col('--grid'), 'stroke-width': 1});
       add('text', {x: pad.l - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: col('--muted')}).textContent = smoney(Math.round(v)).replace('.00', ''); }
     add('line', {x1: pad.l, x2: W - pad.r, y1: y(0), y2: y(0), stroke: col('--ink-2'), 'stroke-width': 1});
+    const si = dates.findIndex(d => d > SET);
+    if (si > 0) {
+      const sx = (x(si - 1) + x(si)) / 2;
+      add('line', {x1: sx, x2: sx, y1: pad.t, y2: H - pad.b, stroke: col('--ink-2'), 'stroke-width': 1, 'stroke-dasharray': '4 4'});
+      add('text', {x: sx - 6, y: pad.t + 10, 'text-anchor': 'end', 'font-size': 11, fill: col('--muted')}).textContent = 'Rules set';
+    }
     const st = Math.ceil(dates.length / 6);
     dates.forEach((d, i) => { if (i % st === 0 || i === dates.length - 1) add('text', {x: x(i), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: col('--muted')}).textContent = d.slice(5); });
     series.forEach(sr => {
       const c = col(sr.sc.color);
-      add('path', {d: sr.vals.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' '), fill: 'none', stroke: c, 'stroke-width': sr.sc.id === 'Overall' ? 2.5 : 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'});
+      add('path', {d: sr.vals.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' '), fill: 'none', stroke: c, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'});
       const last = sr.vals.length - 1;
       add('circle', {cx: x(last), cy: y(sr.vals[last]), r: 4, fill: c, stroke: col('--paper'), 'stroke-width': 2});
       sr.ly = y(sr.vals[last]);
@@ -1282,244 +1048,62 @@ function drawPortfolio() {
     hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show);
     hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; hair.setAttribute('visibility', 'hidden'); });
   }
-  // section cards
-  const cards = $('pfCards'); cards.replaceChildren();
-  SECTIONS.filter(sc => pfShow.has(sc.id)).forEach(sc => {
-    const sb = bets.filter(sc.test), stt = pfStats(sb), isOpen = pfOpen.has(sc.id);
-    const card = el('div', {className: 'card pfsec'});
-    const head = el('div', {className: 'card-h'}, [
-      el('h2', null, [el('span', {className: 'sw', style: 'background:' + col(sc.color)}), document.createTextNode(sc.id === 'Overall' ? 'Overall' : sc.id + ' confidence')]),
-      el('span', {className: 'lbl muted', textContent: isOpen ? 'Hide bets −' : 'Show bets +'})]);
-    head.onclick = () => { if (pfOpen.has(sc.id)) pfOpen.delete(sc.id); else pfOpen.add(sc.id); drawPortfolio(); };
-    const sum = el('div', {className: 'pfsum'}, [
-      el('span', null, ['Net', el('b', {className: stt.net > 0 ? 'pos' : stt.net < 0 ? 'neg' : '', textContent: smoney(stt.net) || '$0.00'})]),
-      el('span', null, ['Return', el('b', {textContent: stt.roi == null ? 'n/a' : (stt.roi * 100).toFixed(1) + '%'})]),
-      el('span', null, ['Record', el('b', {textContent: stt.w + '-' + stt.l + '-' + stt.p})]),
-      el('span', null, ['Win rate', el('b', {textContent: stt.rate == null ? 'n/a' : pct(stt.rate)})]),
-      el('span', null, ['Risked', el('b', {textContent: money(stt.wag)})]),
-      el('span', null, ['Pending', el('b', {textContent: stt.pending})])]);
-    card.append(head, sum);
-    if (isOpen) {
-      const ctr = el('div', {className: 'controls'});
-      const sel = el('select', {'aria-label': 'Result'}); [['', 'All results'], ['W', 'Wins'], ['L', 'Losses'], ['P', 'Pushes'], ['pending', 'Pending']].forEach(([v, t]) => sel.append(el('option', {value: v, textContent: t})));
-      sel.value = pfRes[sc.id] || ''; sel.onchange = () => { pfRes[sc.id] = sel.value; drawPortfolio(); };
-      ctr.append(sel); card.append(ctr);
-      const rf = pfRes[sc.id] || '';
-      let run = 0; const rows = [];
-      sb.forEach(b => { if (b.result) run += b.pl || 0; rows.push({b, run}); });
-      const allShown = rows.filter(x => !rf || (rf === 'pending' ? !x.b.result : x.b.result === rf)).reverse();
-      const lim = pfLimit[sc.id] || 25, shown = allShown.slice(0, lim);
-      const mob = mobile();
-      const cols = mob ? ['Date', 'Pick', 'Result', 'Profit'] : ['Date', 'Matchup', 'Pick', 'Conf.', 'Final', 'Result', 'Profit', 'Running total'];
-      const data = shown.map(({b, run}) => {
-        const pick = b.team + ' ' + line(b.line);
-        return mob ? [String(b.date).slice(5), pick, b.result || 'Pending', b.result ? b.pl : null]
-          : [b.date, b.away + ' @ ' + b.home, pick, b.conf, isNum(b.s1) && isNum(b.s2) ? Math.round(b.s1) + ' - ' + Math.round(b.s2) : '', b.result || 'Pending', b.result ? b.pl : null, b.result ? run : null];
-      });
-      const tb = el('div', {className: 'tbl'}); card.append(tb);
-      table(tb, cols, data, (c, v) => {
-        if (c === 'Result') return v === 'Pending' ? chip('Pending') : chip(v, v === 'W' ? 'W' : v === 'L' ? 'L' : '');
-        if (c === 'Profit' || c === 'Running total') return isNum(v) ? el('span', {className: v > 0 ? 'pos' : v < 0 ? 'neg' : '', textContent: smoney(v)}) : '';
-        if (c === 'Conf.') return v ? chip(v, v === 'High' ? 'hi' : v === 'Medium' ? 'md' : v === 'Check' ? 'L' : '') : '';
-        return null;
-      });
-      if (allShown.length > lim) {
-        const more = el('button', {type: 'button', className: 'btn', textContent: 'Show ' + Math.min(25, allShown.length - lim) + ' more (' + (allShown.length - lim) + ' left)', style: 'margin-top:10px'});
-        more.onclick = () => { pfLimit[sc.id] = lim + 25; drawPortfolio(); };
-        card.append(more);
-      }
-    }
-    cards.append(card);
-  });
 }
+(function () {   // record by tier, and closing line value
+  const mob = mobile(), rows = [], f = s => s.w + s.l ? pct(s.rate) : 'n/a', u = s => (s.net > 0 ? '+' : '') + (s.net / D.stake).toFixed(1);
+  SECTIONS.forEach(sc => {
+    const all = PICKLOG.filter(sc.test), a = pfStats(all.filter(b => b.date > SET)), b = pfStats(all);
+    rows.push([sc.id, recText(a) + (mob ? ' ' + f(a) : ''), ...(mob ? [] : [f(a), u(a)]), recText(b) + (mob ? ' ' + f(b) : ''), ...(mob ? [] : [f(b), u(b)])]);
+  });
+  table($('tierTbl'), mob ? ['Conf.', 'Since ' + setName, 'All season'] : ['Conf.', 'Since ' + setName, 'Win %', 'Units', 'All season', 'Win % ', 'Units '], rows, (c, v) => c === 'Conf.' ? tierChip(v) : null);
+  $('tierNote').textContent = 'The rules were chosen and checked on games through ' + setName + ', so the all-season record looks better than it should. Judge the model on the games since then. A unit is one bet.';
+  const g = PICKLOG.filter(b => b.conf === 'High' && b.result && isNum(b.clv)), moved = g.filter(b => b.clv !== 0), beat = moved.filter(b => b.clv > 0).length;
+  const hrs = PICKLOG.slice(-200).map(b => b.hours).filter(isNum).sort((x, y) => x - y), med = hrs[Math.floor(hrs.length / 2)];
+  const avg = g.length ? g.reduce((x, b) => x + b.clv, 0) / g.length : null, host = $('clvTiles');
+  tile(host, 1, 'Beat the close', moved.length ? pct(beat / moved.length) : 'n/a', beat + ' of ' + moved.length + ' picks where the line moved', '');
+  tile(host, 2, 'Average', avg == null ? 'n/a' : (avg > 0 ? '+' : '') + avg.toFixed(2) + ' pts', 'First line seen vs last line saved', '');
+  $('clvNote').textContent = 'Getting a better number than the closing line more than half the time is an early sign of a real edge.' +
+    (isNum(med) ? ' For the latest 200 picks, the last line was saved a median of ' + med.toFixed(1) + ' hours before tip-off, so it is not always the true closing line.' : '');
+})();
 pfReady = true;
 drawPortfolio();
+addEventListener('resize', () => { if (!$('results').hidden) drawPortfolio(); });
 
-// ---------- 03 History (grouped by game)
-const HG = D.history || [];
-const histOpen = new Set(); let histAll = false;
+// ---------- 04 History
 const resChip = r => r ? chip(r, r === 'W' ? 'W' : r === 'L' ? 'L' : '') : chip('Pending');
-const primary = g => g.picks.find(p => p.type === 'Edge') || g.picks[0] || {};
-const HH = ['', 'Date', 'Away', 'Home', 'Final', 'Edge pick', 'Edge', 'Conf.', 'Result'];
-const HT = {
-  'Final': 'Final score, away first, from ESPN. Blank until the game is final.',
-  'Edge pick': 'The side the model liked against the line when the pick was logged, with that line.',
-  'Edge': 'Points of disagreement between the model and the line when logged.',
-  'Result': 'Edge pick result against the spread: W, L, P (push). Pending until the game is final.',
-  'Conf.': 'Confidence of the Edge pick (current rules).'
-};
-function pickDetail(x) {
-  if (x.type === 'Edge') return (isNum(x.edge) ? x.edge.toFixed(1) + ' pt edge' : '') + (isNum(x.cover) ? ', ' + pct(x.cover) + ' to cover' : '') + (x.conf ? ' (' + x.conf + ')' : '');
-  if (x.type === 'Model') return 'Stronger team by efficiency';
-  if (x.type === 'Market') return 'Model ' + pct(x.modelp) + ' vs market ' + pct(x.mprob);
-  return '';
-}
-function histMobile(host, games) {
-  const list = el('div', {className: 'mlist'});
-  games.forEach((g, gi) => {
-    const id = g.date + '|' + g.gid, open = histAll || histOpen.has(id), p = primary(g);
-    const others = g.picks.filter(x => x !== p);
-    const card = el('div', {className: 'mi tap' + (gi % 2 ? ' alt' : '')});
-    const score = isNum(g.s1) && isNum(g.s2) ? Math.round(g.s1) + ' - ' + Math.round(g.s2) : 'Not final';
-    card.append(
-      el('div', {className: 'mt'}, [el('b', {textContent: g.away + ' @ ' + g.home}), el('span', {className: 'ms', textContent: String(g.date).slice(5)})]),
-      el('div', {className: 'mg'}, [
-        kv2('Edge pick', p.team ? p.team + ' ' + line(p.line) : ''), kv2('Result', resChip(p.result)),
-        kv2('Final', score), kv2('Edge', p.type === 'Edge' && isNum(p.edge) ? p.edge.toFixed(1) + ' pts' + (p.conf ? ' \u00b7 ' + p.conf : '') : '')]));
-
-    if (open) {
-      const x = el('div', {className: 'mx'});
-      g.picks.forEach(pk => { const supp = pk.type !== 'Edge'; x.append(el('div', null, [
-        el('div', {className: 'mt'}, [el(supp ? 'span' : 'b', {textContent: (pk.type === 'Market' ? 'Market: ' + pk.team + ' to win' : pk.type + ': ' + pk.team + ' ' + line(pk.line)) + (supp ? ' (supplemental)' : '')}),
-          supp ? el('span', {className: 'muted', textContent: pk.result ? (pk.result === 'W' ? 'Won' : pk.result === 'L' ? 'Lost' : pk.result) : 'Pending'}) : resChip(pk.result)]),
-        el('div', {className: 'psub', textContent: pickDetail(pk)})])); });
-      card.append(x);
-    } else if (g.picks.length > 1) card.append(el('div', {className: 'more', textContent: 'Tap for details'}));
-    card.onclick = () => { if (histOpen.has(id)) histOpen.delete(id); else histOpen.add(id); histAll = false; drawHist(); };
-    list.append(card);
-  });
-  host.append(list);
-}
+const NEWEST = PICKLOG.slice().reverse(), PAGE = 50;
+let histN = PAGE;
+const score = b => isNum(b.s1) && isNum(b.s2) ? Math.round(b.s1) + ' - ' + Math.round(b.s2) : '';
 function drawHist() {
-  const host = $('histTbl'); host.replaceChildren();
-  const rf = $('histRes').value, q = $('histSearch').value.trim().toLowerCase();
-  const games = HG.filter(g => {
-    const p = primary(g);
-    if (rf && (rf === 'pending' ? p.result : p.result !== rf)) return false;
-    return !q || (g.date + ' ' + g.away + ' ' + g.home).toLowerCase().includes(q);
-  });
-  if (!games.length) { host.append(el('div', {className: 'empty', textContent: HG.length ? 'No games match.' : 'Nothing logged yet.'})); return; }
-  if (mobile()) { histMobile(host, games); return; }
-  const t = el('table'), tb = el('tbody'), hr = el('tr');
-  HH.forEach(h => { const th = el('th', {textContent: h, className: h === 'Edge' ? 'n' : ''}); if (HT[h]) th.append(infoBtn(h, HT[h])); hr.append(th); });
-  t.append(el('thead', null, [hr]), tb); host.append(t);
-  games.forEach((g, gi) => {
-    const id = g.date + '|' + g.gid, open = histAll || histOpen.has(id), p = primary(g);
-    const others = g.picks.filter(x => x !== p);
-    const tr = el('tr', {className: 'parent' + (gi % 2 ? ' alt' : '')});
-    const td = (c, cls) => { const d = el('td', {className: cls || ''}); if (c instanceof Node) d.append(c); else d.textContent = c == null ? '' : c; return d; };
-    const confChip = v => v ? chip(v, v === 'High' ? 'hi' : v === 'Medium' ? 'md' : v === 'Check' ? 'L' : '') : '';
-    tr.append(td(g.picks.length > 1 ? (open ? '\u2212' : '+') : '', 'tog'), td(g.date), td(g.away), td(g.home),
-      td(isNum(g.s1) && isNum(g.s2) ? Math.round(g.s1) + ' - ' + Math.round(g.s2) : ''),
-      td(p.team ? p.team + ' ' + line(p.line) : ''), td(p.type === 'Edge' && isNum(p.edge) ? p.edge.toFixed(1) : '', 'n'),
-      td(p.type === 'Edge' ? confChip(p.conf) : ''), td(resChip(p.result)));
-    tr.setAttribute('aria-expanded', open);
-    tr.onclick = () => { if (histOpen.has(id)) histOpen.delete(id); else histOpen.add(id); histAll = false; drawHist(); };
-    tb.append(tr);
-    if (!open) return;
-    g.picks.forEach(x => {
-      let detail = '';
-      if (x.type === 'Edge') detail = (isNum(x.edge) ? x.edge.toFixed(1) + ' pt edge' : '') + (isNum(x.cover) ? ', ' + pct(x.cover) + ' to cover' : '') + (x.conf ? ' (' + x.conf + ')' : '');
-      else if (x.type === 'Model') detail = 'Stronger team by efficiency';
-      else if (x.type === 'Market') detail = 'Model ' + pct(x.modelp) + ' vs market ' + pct(x.mprob) + ' to win';
-      const label = x.type === 'Market' ? x.team + ' to win' : x.team + ' ' + line(x.line);
-      const supp = x.type !== 'Edge';
-      const c = el('tr', {className: 'child'});
-      c.append(el('td'), el('td', {className: 'bk', textContent: supp ? (x.type === 'Model' ? 'Model pick' : 'Market pick') + ' (supplemental)' : 'Edge pick'}),
-        el('td', {textContent: label, colSpan: 3}), el('td', {textContent: detail, colSpan: 2}),
-        supp ? el('td', {className: 'muted', textContent: x.result ? (x.result === 'W' ? 'Won' : x.result === 'L' ? 'Lost' : x.result) : 'Pending'}) : td(resChip(x.result)));
-      tb.append(c);
-    });
-  });
+  const cf = $('histConf').value, rf = $('histRes').value, q = $('histSearch').value.trim().toLowerCase();
+  const all = NEWEST.filter(b => (!cf || b.conf === cf) && (!rf || (rf === 'pending' ? !b.result : b.result === rf)) &&
+    (!q || (b.date + ' ' + b.away + ' ' + b.home).toLowerCase().includes(q)));
+  const st = pfStats(all), shown = all.slice(0, histN), host = $('histTbl');
+  $('histCount').textContent = all.length + ' picks' + (st.w + st.l ? ' \u00b7 ' + recText(st) + ' (' + pct(st.rate) + ')' : '');
+  host.replaceChildren();
+  if (!all.length) host.append(el('div', {className: 'empty', textContent: PICKLOG.length ? 'No picks match.' : 'Nothing logged yet.'}));
+  else if (mobile()) host.append(el('div', {className: 'mlist'}, shown.map((b, i) => el('div', {className: 'mi' + (i % 2 ? ' alt' : '')}, [
+    el('div', {className: 'mt'}, [el('b', {textContent: b.away + ' @ ' + b.home}), el('span', {className: 'ms', textContent: b.date.slice(5)})]),
+    el('div', {className: 'mg'}, [kv2('Pick', b.team + ' ' + line(b.line)), kv2('Result', resChip(b.result)),
+      kv2('Confidence', tierChip(b.conf)), kv2('Final', score(b) || 'Not final')])]))));
+  else table(host, ['Date', 'Away', 'Home', 'Final', 'Pick', 'Conf.', 'Edge', 'Result'],
+    shown.map(b => [b.date, b.away, b.home, score(b), b.team + ' ' + line(b.line), b.conf, b.edge, b.result || 'Pending']),
+    (c, v) => c === 'Conf.' ? tierChip(v) : c === 'Edge' ? sgn(v) : c === 'Result' ? resChip(v === 'Pending' ? null : v) : null,
+    {'Edge': (D.tips.today || {}).Edge, 'Pick': 'The side and line saved before tip-off.', 'Final': 'Away score first.'});
+  const pg = $('histPager'); pg.replaceChildren();
+  if (all.length > histN) pg.append(el('button', {type: 'button', className: 'btn', textContent: 'Show ' + Math.min(PAGE, all.length - histN) + ' more', onclick: () => { histN += PAGE; drawHist(); }}),
+    el('span', {className: 'sub', textContent: 'Showing ' + histN + ' of ' + all.length + ', newest first'}));
 }
-$('histRes').onchange = drawHist; $('histSearch').oninput = drawHist;
-$('histExpand').onclick = () => { histAll = !histAll; if (!histAll) histOpen.clear(); $('histExpand').textContent = histAll ? 'Collapse all' : 'Expand all'; drawHist(); };
+['histConf', 'histRes'].forEach(i => { $(i).onchange = () => { histN = PAGE; drawHist(); }; });
+$('histSearch').oninput = () => { histN = PAGE; drawHist(); };
 drawHist();
-
-// ---------- 04 Odds by book
-const O = D.odds || [];
-const sp = (pt, px) => { const f = el('span'); f.append(document.createTextNode(line(pt))); if (isNum(px)) f.append(el('span', {className: 'px', textContent: '(' + (px > 0 ? '+' : '') + Math.round(px) + ')'})); return f; };
-const ml = v => isNum(v) ? (v > 0 ? '+' : '') + Math.round(v) : '';
-const open = new Set(); let allOpen = false;
-const BH = ['', 'Time', 'Away', 'Home', 'Away spread', 'Home spread', 'Away ML', 'Home ML', 'Books', 'Better books'];
-const BT = {
-  'Away spread': 'Points on the away team, price in parentheses. Game rows show DraftKings. If DraftKings has no line, the next biggest book is used and a small tag shows which (FD = FanDuel, MGM = BetMGM, CZR = Caesars).',
-  'Home spread': 'Points on the home team, price in parentheses. Game rows show DraftKings. If DraftKings has no line, the next biggest book is used and a small tag shows which (FD = FanDuel, MGM = BetMGM, CZR = Caesars).',
-  'Away ML': 'Moneyline for the away team to win outright (American odds).',
-  'Home ML': 'Moneyline for the home team to win outright (American odds).',
-  'Books': 'Other sportsbooks with a line on this game. Click the row to see them.',
-  'Better books': 'How many other books beat the standard line (DraftKings, or the tagged substitute) on at least one number: more points on a side, the same points at a better price, or a better moneyline.'
-};
-function srcTag(node, dk) {
-  if (!dk || dk.is_dk) return node;
-  const w = el('span', null, [node, tagBtn(dk.tag, dk.source)]);
-  return w;
-}
-function booksMobile(host, games) {
-  const list = el('div', {className: 'mlist'});
-  games.forEach((g, gi) => {
-    const id = g.away + '|' + g.home + '|' + g.time, isOpen = allOpen || open.has(id), dk = g.dk || {};
-    const card = el('div', {className: 'mi' + (g.books.length ? ' tap' : '') + (gi % 2 ? ' alt' : '')});
-    card.append(
-      el('div', {className: 'mt'}, [el('b', {textContent: g.away + ' @ ' + g.home}), el('span', {className: 'ms'}, [document.createTextNode(g.time), ...(g.closed ? [tagBtnText('CLOSED', 'Closing line', 'This game has started. These are the last pregame odds the model saw. Live in-game odds are not shown.')] : [])])]),
-      ...(g.dk && !dk.is_dk ? [el('span', {className: 'srcnote', textContent: 'Line from ' + dk.source + ' (no DraftKings line)'})] : []),
-      el('div', {className: 'mg'}, [
-        kv2((dk.tag || 'DK') + ' ' + (g.awayAbbr || 'away'), g.dk ? sp(dk.away_pt, dk.away_px) : 'n/a'), kv2((dk.tag || 'DK') + ' ' + (g.homeAbbr || 'home'), g.dk ? sp(dk.home_pt, dk.home_px) : 'n/a'),
-        kv2('Moneyline', (ml(dk.away_ml) || '-') + ' / ' + (ml(dk.home_ml) || '-')),
-        kv2('Better books', g.better ? chip(g.better + (g.better === 1 ? ' book' : ' books'), 'hi') : (g.books.length ? 'None' : 'No other books'))]));
-    if (isOpen && g.books.length) {
-      const x = el('div', {className: 'mx'});
-      x.append(el('div', {className: 'xr h'}, [el('span', {textContent: 'Book'}), el('span', {textContent: g.awayAbbr || 'Away'}), el('span', {textContent: g.homeAbbr || 'Home'})]));
-      g.books.forEach(b => {
-        const bt = b.better || {};
-        const cell = (pt, px, mlv, okS, okM) => {
-          const c = el('span', {className: okS || okM ? 'better' : ''});
-          c.append(sp(pt, px)); if (isNum(mlv)) c.append(el('span', {className: 'psub', textContent: 'ML ' + ml(mlv)}));
-          return c;
-        };
-        x.append(el('div', {className: 'xr'}, [el('span', {textContent: b.book}),
-          cell(b.away_pt, b.away_px, b.away_ml, bt.away_sp, bt.away_ml), cell(b.home_pt, b.home_px, b.home_ml, bt.home_sp, bt.home_ml)]));
-      });
-      card.append(x);
-    } else if (g.books.length) card.append(el('div', {className: 'more', textContent: 'Tap to compare ' + g.books.length + ' books'}));
-    if (g.books.length) card.onclick = () => { if (open.has(id)) open.delete(id); else open.add(id); allOpen = false; drawBooks(); };
-    list.append(card);
-  });
-  host.append(list);
-}
-function drawBooks() {
-  const host = $('bookTbl'); host.replaceChildren();
-  const q = $('bookSearch').value.trim().toLowerCase(), only = $('betterOnly').checked;
-  const games = O.filter(g => (!q || (g.away + ' ' + g.home).toLowerCase().includes(q)) && (!only || g.better > 0));
-  if (!games.length) { host.append(el('div', {className: 'empty', textContent: O.length ? 'No games match.' : 'No lines yet for this slate. Lines appear once sportsbooks post them; for games that have already started, the last pregame odds are shown once a run has saved them.'})); return; }
-  if (mobile()) { booksMobile(host, games); return; }
-  const t = el('table'), hr = el('tr'), tb = el('tbody');
-  BH.forEach(h => { const th = el('th', {textContent: h, className: /spread|ML|Books|Better/.test(h) ? 'n' : ''}); if (BT[h]) th.append(infoBtn(h, BT[h])); hr.append(th); });
-  t.append(el('thead', null, [hr]), tb); host.append(t);
-  games.forEach((g, gi) => {
-    const id = g.away + '|' + g.home + '|' + g.time, isOpen = allOpen || open.has(id), dk = g.dk || {};
-    const tr = el('tr', {className: 'parent' + (gi % 2 ? ' alt' : '')});
-    const cell = (c, cls) => { const td = el('td', {className: cls || ''}); if (c instanceof Node) td.append(c); else td.textContent = c == null ? '' : c; return td; };
-    const timeCell = g.closed ? el('span', null, [document.createTextNode(g.time), tagBtnText('CLOSED', 'Closing line', 'This game has started. These are the last pregame odds the model saw' + (g.closedAt ? ' (saved ' + g.closedAt + ')' : '') + '. Live in-game odds are not shown.')]) : g.time;
-    tr.append(cell(g.books.length ? (isOpen ? '−' : '+') : '', 'tog'), cell(timeCell), cell(g.away), cell(g.home),
-      cell(g.dk ? srcTag(sp(dk.away_pt, dk.away_px), dk) : 'n/a', 'n dk'), cell(g.dk ? srcTag(sp(dk.home_pt, dk.home_px), dk) : 'n/a', 'n dk'),
-      cell(ml(dk.away_ml), 'n dk'), cell(ml(dk.home_ml), 'n dk'), cell(g.books.length, 'n'),
-      cell(g.better ? chip(g.better + (g.better === 1 ? ' book' : ' books'), 'hi') : '', 'n'));
-    tr.title = g.dk ? 'Standard line: ' + dk.source + (dk.is_dk ? '' : ' (no DraftKings line)') + ', via ' + dk.via : 'No line for this game';
-    tr.onclick = () => { if (open.has(id)) open.delete(id); else open.add(id); allOpen = false; drawBooks(); };
-    tb.append(tr);
-    if (!isOpen) return;
-    g.books.forEach(b => {
-      const r = el('tr', {className: 'child'}), bt = b.better || {};
-      const c = (v, ok) => { const td = el('td', {className: 'n' + (ok ? ' better' : '')}); if (v instanceof Node) td.append(v); else td.textContent = v; if (ok) td.title = 'Better than DraftKings'; return td; };
-      r.append(el('td'), el('td', {className: 'bk', textContent: b.book, colSpan: 3}),
-        c(sp(b.away_pt, b.away_px), bt.away_sp), c(sp(b.home_pt, b.home_px), bt.home_sp),
-        c(ml(b.away_ml), bt.away_ml), c(ml(b.home_ml), bt.home_ml), el('td'), el('td'));
-      tb.append(r);
-    });
-  });
-}
-$('bookSearch').oninput = drawBooks; $('betterOnly').onchange = drawBooks;
-$('expandAll').onclick = () => { allOpen = !allOpen; if (!allOpen) open.clear(); $('expandAll').textContent = allOpen ? 'Collapse all' : 'Expand all'; drawBooks(); };
-drawBooks();
 
 // ---------- 05 Power rankings
 const P = D.power || {cols: [], rows: []}, pi = n => P.cols.indexOf(n);
-$('powerSrc').textContent = P.source ? 'Source: ' + P.source : '';
+$('powerSrc').textContent = 'Net = points per 100 possessions';
 (function () {
   const note = el('p', {className: 'sub', style: 'margin:0 0 10px'});
-  note.textContent = P.ref ? 'Change = places moved since the ratings saved on ' + P.ref + '. Ratings update every run as games finish.'
-    : 'Change fills in once ratings from an earlier day have been saved (' + (P.files || 0) + ' daily ratings file(s) saved so far).';
+  note.textContent = 'Change = places moved since ' + P.ref + '.';
   $('powerTbl').before(note);
 })();
 [...new Set(P.rows.map(r => r[pi('Conf')]).filter(Boolean))].sort().forEach(c => $('powerConf').append(el('option', {value: c, textContent: c})));
@@ -1581,7 +1165,7 @@ $('powerConf').onchange = drawPower; $('powerSearch').oninput = drawPower; drawP
   }
 })();
 
-MQ.addEventListener('change', () => { drawToday(); drawRecord(); drawTrend(); drawHist(); drawBooks(); drawPower(); drawPortfolio(); });
+MQ.addEventListener('change', () => { drawToday(); drawHist(); drawPower(); drawPortfolio(); });
 
 
 // ---------- Snowfall (light flurries in the page background)
@@ -1739,11 +1323,11 @@ const dock = $('dock');
 function setDock(open) {
   dock.classList.toggle('min', !open); $('dockHead').setAttribute('aria-expanded', open);
   $('dockToggle').innerHTML = open ? '&#9660;' : '&#9650;'; $('dockToggle').setAttribute('aria-label', open ? 'Minimize live tracker' : 'Expand live tracker');
-  store.set('dock', open ? 'open' : 'min');
 }
-setDock(store.get('dock', innerWidth > 720 ? 'open' : 'min') === 'open');
-$('dockHead').onclick = () => setDock(dock.classList.contains('min'));
-$('dockHead').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDock(dock.classList.contains('min')); } };
+function flipDock() { const o = dock.classList.contains('min'); setDock(o); store.set('dock2', o ? 'open' : 'min'); }
+setDock(store.get('dock2', 'min') === 'open');
+$('dockHead').onclick = flipDock;
+$('dockHead').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipDock(); } };
 $('dockAll').onclick = e => { e.preventDefault(); document.querySelector('nav button[data-tab="live"]').click(); scrollTo({top: 0, behavior: 'smooth'}); };
 let dockPicks = store.get('dockPicks', 'on') === 'on', dockLined = store.get('dockLined', 'off') === 'on';
 $('dockPicks').checked = dockPicks; $('dockLined').checked = dockLined;

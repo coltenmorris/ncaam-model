@@ -1,19 +1,14 @@
 """Prediction-market win probabilities from Kalshi and Polymarket.
 
-Both are public, no-key APIs. They list game-winner markets, not point spreads,
-so these give an implied win % for each team that we compare to the model's
-win %. If a market isn't listed for a game (common for small-conference
-games) the columns are left blank.
-
-Market listings change: if a source finds nothing for a full slate, check the
-console message and set KALSHI_SERIES / POLYMARKET_SERIES_ID in config.py.
+Both are public, no-key APIs. They give an implied win % for each team, shown
+next to the model's win %; they don't affect the picks. The listings to read
+are set in config.py (KALSHI_SERIES, POLYMARKET_SERIES_ID).
 """
 
 from __future__ import annotations
 
-VERSION = "2026-11-25.1"
-
 import json
+import time
 from datetime import datetime, timedelta
 
 import requests
@@ -23,12 +18,12 @@ from names import key
 
 KALSHI = "https://api.elections.kalshi.com/trade-api/v2"
 POLY = "https://gamma-api.polymarket.com"
-_SKIP_WORDS = ("women", "half", "total", "spread", "season", "wins", "champion", "tournament",
-               "seed", "upset", "mvp", "conference", "march", "final four", "points")
-
-
 def _get(url, params=None):
-    r = requests.get(url, params=params, headers={"User-Agent": config.USER_AGENT}, timeout=config.HTTP_TIMEOUT)
+    for wait in (2, 5, None):
+        r = requests.get(url, params=params, headers={"User-Agent": config.USER_AGENT}, timeout=config.HTTP_TIMEOUT)
+        if wait is None or r.status_code not in (429, 500, 502, 503):
+            break
+        time.sleep(wait)          # busy: wait and try again
     r.raise_for_status()
     return r.json()
 
@@ -49,18 +44,6 @@ def _when(text):
 
 
 # --------------------------------------------------------------------------- Kalshi
-def _kalshi_series() -> list[str]:
-    if config.KALSHI_SERIES:
-        return list(config.KALSHI_SERIES)
-    data = _get(f"{KALSHI}/series", {"category": "Sports"})
-    out = []
-    for s in data.get("series", []):
-        title = (s.get("title") or "").lower()
-        if "college basketball" in title and "men" in title and not any(w in title for w in _SKIP_WORDS):
-            out.append(s["ticker"])
-    return out
-
-
 def _kalshi_price(m: dict):
     bid, ask = _f(m.get("yes_bid_dollars")), _f(m.get("yes_ask_dollars"))
     if bid is None and m.get("yes_bid") is not None:  # older cent fields
@@ -74,9 +57,7 @@ def _kalshi_price(m: dict):
 
 
 def kalshi() -> tuple[list[dict], str]:
-    series = _kalshi_series()
-    if not series:
-        return [], "Kalshi: no men's college basketball game series listed right now"
+    series = config.KALSHI_SERIES
     out = []
     for tk in series:
         cursor = None
@@ -103,20 +84,8 @@ def kalshi() -> tuple[list[dict], str]:
 
 
 # ----------------------------------------------------------------------- Polymarket
-def _poly_series() -> str | None:
-    if config.POLYMARKET_SERIES_ID:
-        return str(config.POLYMARKET_SERIES_ID)
-    for s in _get(f"{POLY}/sports"):
-        code, name = (s.get("sport") or "").lower(), (s.get("name") or "").lower()
-        if code in ("cbb", "ncaab", "ncaamb", "mcbb") or ("college basketball" in name and "women" not in name):
-            return str(s.get("series"))
-    return None
-
-
 def polymarket() -> tuple[list[dict], str]:
-    sid = _poly_series()
-    if not sid:
-        return [], "Polymarket: no men's college basketball series listed right now"
+    sid = str(config.POLYMARKET_SERIES_ID)
     out = []
     for offset in range(0, 1000, 200):
         evs = _get(f"{POLY}/events", {"series_id": sid, "closed": "false", "active": "true",
@@ -147,10 +116,10 @@ def polymarket() -> tuple[list[dict], str]:
 
 
 # --------------------------------------------------------------------------- attach
-def _keys(t: dict, torvik_name: str | None) -> set[str]:
+def _keys(t: dict, team_name: str | None) -> set[str]:
     ks = {key(t["display"]), key(t["location"]), key(t["short"]), t["abbr"].lower()}
-    if torvik_name:
-        ks.add(key(torvik_name))
+    if team_name:
+        ks.add(key(team_name))
     return {k for k in ks if k}
 
 
@@ -184,13 +153,12 @@ def attach(games: list[dict], rows_by_id: dict, entries: list[dict]) -> None:
 
 def fetch_all() -> tuple[list[dict], list[str]]:
     entries, msgs = [], []
-    for name, fn, on in (("Kalshi", kalshi, config.USE_KALSHI), ("Polymarket", polymarket, config.USE_POLYMARKET)):
-        if not on:
-            continue
+    for name, fn in (("Kalshi", kalshi), ("Polymarket", polymarket)):
         try:
             e, msg = fn()
             entries += e
             msgs.append(msg)
         except Exception as ex:
-            msgs.append(f"{name}: unavailable ({ex.__class__.__name__})")
+            code = getattr(getattr(ex, "response", None), "status_code", "")
+            msgs.append(f"{name}: unavailable ({ex.__class__.__name__}{f' {code}' if code else ''})")
     return entries, msgs
