@@ -186,8 +186,7 @@ def run(args) -> int:
                 events, msg = odds_api.fetch(ROOT)
             except Exception as e:
                 msg = f"The Odds API: unavailable ({e.__class__.__name__})"   # never print the URL: it has the key
-            odds_api.attach(games, events)
-            note(msg)
+            note(msg + (odds_api.attach(games, events, day) if events else ""))
         kept = closing_odds_snapshot(games, day)
         if kept:
             note(f"{kept} started game(s) shown with their last pregame odds")
@@ -200,7 +199,8 @@ def run(args) -> int:
 
         rows = build_rows(games, matcher)
         rated = step("Possession edge", players.attach_features, rows, log, day)
-        note(f"Possession edge: {rated or 0} of {len(rows)} games (teams need 4+ games)")
+        lined = sum(r["spread"] is not None for r in rows)
+        note(f"Possession edge: {rated or 0} of {lined} games with a line (teams need 4+ games)")
         results = keep_logged_picks(run_model(rows, ratings), games)
         step("Research dataset update", gamelog.update, DATASET, results, games, day, source)
         if not args.no_log and day >= today:

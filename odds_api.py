@@ -10,6 +10,7 @@ import os
 import statistics
 from collections import Counter
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import requests
@@ -74,8 +75,10 @@ def _same_team(odds_name: str, espn_team: dict) -> bool:
     return k in {key(espn_team["display"]), key(espn_team["location"]), key(espn_team["short"])}
 
 
-def attach(games: list[dict], events: list[dict]) -> None:
-    """Add consensus / best lines and per-book lines to each ESPN game."""
+def attach(games: list[dict], events: list[dict], day=None) -> str:
+    """Add consensus / best lines and per-book lines to each ESPN game.
+    Returns a note naming listings on `day` that matched no ESPN game."""
+    used = set()
     from espn import is_pregame
     for g in games:
         g.setdefault("books", {})
@@ -95,6 +98,7 @@ def attach(games: list[dict], events: list[dict]) -> None:
                     continue
             except Exception:
                 pass
+            used.add(id(ev))
             for bk in ev.get("bookmakers", []):
                 book = {}
                 for m in bk.get("markets", []):
@@ -113,6 +117,21 @@ def attach(games: list[dict], events: list[dict]) -> None:
                     g["books"][bk.get("title") or bk.get("key")] = book
             break
         summarize(g)
+    dates = {id(ev): _eastern_date(ev) for ev in events}
+    missed = [f"{ev.get('away_team')} @ {ev.get('home_team')}" for ev in events
+              if id(ev) not in used and dates[id(ev)] == str(day)]
+    other = sorted(d for k, d in dates.items() if k not in used and d != str(day))
+    return (f"; {len(used)} matched to this slate"
+            + (f", {len(other)} on other dates ({other[0]} to {other[-1]})" if other else "")
+            + (f"; NOT MATCHED or already started: {', '.join(missed[:5])}" if missed else ""))
+
+
+def _eastern_date(ev: dict) -> str:
+    try:
+        t = datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00"))
+        return str(t.astimezone(ZoneInfo("America/New_York")).date())
+    except (KeyError, ValueError):
+        return "unknown"
 
 
 def consensus(points: list[float]) -> float:
